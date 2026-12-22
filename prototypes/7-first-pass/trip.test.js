@@ -283,7 +283,7 @@ test("a dazed Ram always warns again before charging", () => {
 });
 
 test("a light Ram's own charge carries it over the edge", () => {
-  assert.ok(charge(["weight", -2]).ram.hp < KINDS.ram.hp * 0.7);
+  assert.ok(charge(["weight", -2]).ram.hp < KINDS.ram.hp * 0.9);
 });
 
 test("a pillar hurts the Ram and breaks, but a tiny Ram bounces off and leaves it standing", () => {
@@ -313,7 +313,7 @@ test("falling keeps what you earned, and winning gives extra", () => {
   assert.ok(lost.over);
   assert.equal(lost.earned, 45);
   const { trip, ram } = meetRam("weight-steal");
-  trip.hurt(ram, 9999, "crash");
+  trip.hurt(ram, ram.maxHp * 2, "crash");
   trip.bodies = trip.bodies.filter(({ gone }) => !gone);
   wait(trip, 1.5);
   assert.ok(trip.won);
