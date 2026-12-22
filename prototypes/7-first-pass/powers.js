@@ -10,11 +10,30 @@ function findPower(id) {
   };
 }
 
-const allPowers = ({ shapes = Object.keys(SHAPES), reactions = Object.keys(REACTIONS), movements = Object.keys(MOVEMENTS) } = {}) =>
-  Object.keys(LAWS).flatMap((law) => Object.keys(BENDS).flatMap((bend) => shapes.flatMap((shape) => reactions.flatMap((reaction) =>
+const allPowers = ({ laws = Object.keys(LAWS), bends = Object.keys(BENDS), shapes = Object.keys(SHAPES), reactions = Object.keys(REACTIONS), movements = Object.keys(MOVEMENTS) } = {}) =>
+  laws.flatMap((law) => bends.flatMap((bend) => shapes.flatMap((shape) => reactions.flatMap((reaction) =>
     movements.map((movement) => findPower([law, bend, shape, reaction, movement].join("-")))))));
 
 const forksOf = (bendId) => Object.keys(BENDS[bendId].forks ?? {});
 const allForks = () => Object.keys(BENDS).flatMap((bendId) => forksOf(bendId).map((forkId) => ({ bendId, forkId })));
 
 const randomPower = (random = Math.random) => findPower([LAWS, BENDS, SHAPES, REACTIONS, MOVEMENTS].map((list) => pick(Object.keys(list), random)).join("-"));
+
+function samplePowers({ random = makeRandom(1), ...only } = {}) {
+  const lists = [["laws", LAWS], ["bends", BENDS], ["shapes", SHAPES], ["reactions", REACTIONS], ["movements", MOVEMENTS]].map(([name, list]) => only[name] ?? Object.keys(list));
+  const left = new Set(), pairOf = (i, a, j, b) => (i < j ? `${i}${a}|${j}${b}` : `${j}${b}|${i}${a}`);
+  for (let i = 0; i < lists.length; i++) for (let j = i + 1; j < lists.length; j++) for (const a of lists[i]) for (const b of lists[j]) left.add(pairOf(i, a, j, b));
+  const powers = [];
+  for (const pair of left) {
+    const parts = Array(lists.length).fill(null);
+    for (const half of pair.split("|")) parts[half[0]] = half.slice(1);
+    for (const i of parts.keys()) if (!parts[i]) {
+      const worth = (id) => parts.filter((part, j) => part && left.has(pairOf(i, id, j, part))).length;
+      const most = Math.max(...lists[i].map(worth));
+      parts[i] = pick(lists[i].filter((id) => worth(id) === most), random);
+    }
+    parts.forEach((a, i) => parts.forEach((b, j) => i < j && left.delete(pairOf(i, a, j, b))));
+    powers.push(findPower(parts.join("-")));
+  }
+  return powers;
+}

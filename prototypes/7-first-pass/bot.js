@@ -26,7 +26,8 @@ function playBot(world, hero, careful = false) {
   const pit = world.place.drops.find((drop) => drop.r && gap(hero, drop) < drop.r + 50);
   const toPit = pit ? angleTo(pit, hero) : null;
   const ram = world.foes.find(({ mood }) => mood === "aim" || mood === "charge");
-  let heading = toPit ?? (away > 45 ? aim : aim + Math.PI / 2);
+  const { keeps } = hero.power.shape, tooClose = keeps && gap(hero, foe) < keeps - 35;
+  let heading = toPit ?? (tooClose ? aim + Math.PI * 0.8 : gap(hero, foe) > (keeps ?? 45 + hero.r + foe.r) ? aim : aim + Math.PI / 2);
   if (ram && gap(ram, hero) < 700) {
     const side = Math.sin(angleTo(ram, hero) - ram.facing) >= 0 ? 1 : -1;
     if (ram.mood === "aim" ? world.time > ram.chargesAt - 0.45 : Math.cos(angleTo(ram, hero) - ram.facing) > 0) heading = ram.facing + (side * Math.PI) / 2;
@@ -37,7 +38,7 @@ function playBot(world, hero, careful = false) {
   const lands = [-190, -120, -60, 60, 120, 190, 250].map((away) => ({ x: hero.x + Math.cos(goes) * away, y: hero.y + Math.sin(goes) * away }));
   const crowd = world.foes.filter((other) => gap(hero, other) < 150).length;
   return {
-    x: Math.cos(heading), y: Math.sin(heading), aim, distance: gap(hero, foe), hit: away < 100 && (Math.abs(foe.z - hero.z) < 50 || world.time % 7 < 1),
+    x: Math.cos(heading), y: Math.sin(heading), aim, distance: gap(hero, foe), hit: (keeps ? !tooClose && away < 140 : away < 100) && (Math.abs(foe.z - hero.z) < 50 || world.time % 7 < 1),
     dash: crowd > 0 && toPit === null && !lands.some((at) => world.overPit(at)) && world.time % 2.4 < (world.mastered("movement") ? 1 : 0.05),
   };
 }

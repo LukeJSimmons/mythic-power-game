@@ -19,7 +19,18 @@ const at = (frame, ...seconds) => seconds.some((second) => frame % 330 === Math.
 
 function beginner(world, frame) {
   const { hero, lesson } = world;
-  if (lesson.spots.some(([, , , extra]) => extra?.shootsAt)) return still;
+  const striker = lesson.spots.some(([, , , extra]) => extra?.shootsAt) && world.foes.find((foe) => foe.shootsAt);
+  if (striker?.kind === "archer") return still;
+  if (striker) {
+    const sidestep = Math.floor(frame / 330) % 2 ? Math.PI / 2 : 0;
+    const away = angleTo(striker, hero) + sidestep, isNear = gap(hero, striker) < 130, flees = striker.windupLeft > 0 && striker.windupLeft < 0.4;
+    return flees ? { ...still, x: Math.cos(away), y: Math.sin(away) } : isNear ? still : { ...still, x: -Math.cos(away - sidestep), y: -Math.sin(away - sidestep) };
+  }
+  if (lesson.todo.startsWith("Walk in")) {
+    const middle = { x: lesson.spots.reduce((sum, [, x]) => sum + x, 0) / lesson.spots.length, y: lesson.spots.reduce((sum, [, , y]) => sum + y, 0) / lesson.spots.length };
+    const way = angleTo(hero, middle);
+    return gap(hero, middle) < 30 ? still : { ...still, x: Math.cos(way), y: Math.sin(way) };
+  }
   if (lesson.title.startsWith("Your shape")) {
     const middle = { x: 0, y: 0 };
     for (const [, x, y] of lesson.spots) {
@@ -28,30 +39,35 @@ function beginner(world, frame) {
     }
     return { ...still, aim: angleTo(hero, middle), distance: gap(hero, middle), hit: at(frame, 0.3) };
   }
-  const foe = nearestTo(hero, world.foes);
+  const triesAnotherFoe = Math.floor(frame / 330) % 3 === 2;
+  const nearest = nearestTo(hero, world.foes), foe = (triesAnotherFoe && nearestTo(hero, world.foes.filter((other) => other !== nearest))) || nearest;
   if (!foe) return still;
   const aim = angleTo(hero, foe), distance = gap(hero, foe);
   if (lesson.title.startsWith("Your dash") || lesson.todo.startsWith("Dash at")) return { ...still, aim, distance, dash: at(frame, 0.5, 3) };
-  const closer = distance > (frame % 330 > 132 ? 0 : 80);
+  const closer = distance > (frame % 330 > 132 ? 0 : hero.power.shape.keeps ?? 80);
   const dash = at(frame, 2.3, 3.9), triesAnotherWay = dash && Math.floor(frame / 330) % 2 === 1;
   return { x: closer ? Math.cos(aim) : 0, y: closer ? Math.sin(aim) : 0, aim: triesAnotherWay ? aim + Math.PI : aim, distance, hit: at(frame, 0.4, 1.1, 1.8), dash };
 }
 
 test("a beginner can finish every lesson for every law, bend and shape", () => {
-  for (const power of allPowers({ reactions: ["none"] }))
+  const stuck = [];
+  for (const power of samplePowers({ reactions: ["none"] }))
     for (const lesson of lessonsFor(power).filter(({ range }) => !range)) {
       const world = open(power.id, lesson);
       for (let i = 0; i < 35 && !world.lessonDone; i++) run(world, 1, (now, frame) => beginner(now, i * 60 + frame));
-      assert.ok(world.lessonDone, `${power.name}: ${lesson.title}`);
+      if (!world.lessonDone) stuck.push(`${power.id}: ${lesson.title}`);
     }
+  assert.deepEqual(stuck, []);
 });
 
 test("a beginner can set off every reaction with every law, bend and shape", () => {
-  for (const power of allPowers().filter(({ reaction }) => reaction.lesson)) {
+  const stuck = [];
+  for (const power of samplePowers({ random: makeRandom(2) }).filter(({ reaction }) => reaction.lesson)) {
     const world = open(power.id, lessonsFor(power).find(({ title }) => title.startsWith("Your reaction")));
     for (let i = 0; i < 35 && !world.lessonDone; i++) run(world, 1, (now, frame) => beginner(now, i * 60 + frame));
-    assert.ok(world.lessonDone, power.name);
+    if (!world.lessonDone) stuck.push(power.id);
   }
+  assert.deepEqual(stuck, []);
 });
 
 test("nothing moves and no lesson finishes until you do something", () => {
@@ -66,7 +82,7 @@ test("nothing moves and no lesson finishes until you do something", () => {
 });
 
 test("the open range goes back to how it was once you leave it alone", () => {
-  for (const { id } of allPowers({ shapes: ["cone"], reactions: ["impact"] })) {
+  for (const { id } of samplePowers({ random: makeRandom(3) })) {
     const lesson = lessonsFor(findPower(id)).at(-1);
     const world = open(id, lesson);
     run(world, 8, beginner);

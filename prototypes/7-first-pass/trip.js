@@ -156,7 +156,8 @@ class Trip extends World {
       foe.windupLeft = 0;
       return;
     }
-    const target = nearestTo(foe, this.heroes.filter((hero) => !hero.down)) ?? this.hero;
+    const target = this.targetOf(foe);
+    if (!target) return void (foe.windupLeft = 0);
     CUNNING[foe.kind](this, foe, target, dt);
   }
 

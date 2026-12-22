@@ -339,4 +339,245 @@ const BENDS = {
       },
     },
   },
+
+  distance: {
+    name: "Distance", mastered: "Everyone near what you hit answers too, for twice as long",
+    spots: [["hound", 890, 490], ["hound", 890, 560]],
+    power: ({ low, high }) => `What I hit answers to how far off I am: ${low} close up, ${high} far away.`,
+    dash: ({ low, high }) => `I turn that around: ${high} close up, ${low} far away. My next dash turns it back.`,
+    tip: () => "Hit the foes, then dash, or step back and come close again.",
+    near: 90, far: 250,
+    start(hero) { Object.assign(hero, { answers: [], isTurned: false }); },
+    hit(world, hero, bodies) {
+      const mastered = world.mastered("bend");
+      const heard = mastered ? new Set([...bodies, ...world.foes.filter((foe) => !foe.gone && bodies.some((body) => body.isFoe && gap(body, foe) < 130))]) : bodies;
+      for (const body of heard) {
+        hero.answers = hero.answers.filter((one) => one.body !== body);
+        hero.answers.push({ body, until: world.time + (mastered ? 18 : 9) });
+        world.flow(hero, body, "power");
+      }
+    },
+    dashed(world, hero) { hero.isTurned = !hero.isTurned; },
+    levelAt(world, hero, away) {
+      return hero.limit * clamp(((away - this.near) / (this.far - this.near)) * 2 - 1, -1, 1) * (hero.isTurned ? -1 : 1);
+    },
+    answer(world, hero, from) {
+      for (const { body } of hero.answers) world.change(body, hero.law, this.levelAt(world, hero, gap(from, body)), 0.25);
+    },
+    step(world, hero) {
+      hero.answers = hero.answers.filter(({ body, until }) => !body.gone && until > world.time);
+      this.answer(world, hero, hero);
+    },
+    forks: {
+      anchor: {
+        name: "Anchor", text: "Distance is counted from where I last dashed, not from me.",
+        power: ({ low, high }) => `What I hit answers to how far it is from my anchor: ${low} close by, ${high} far away.`,
+        dash: () => "My anchor moves to where I dash from. Nothing turns around.",
+        tip: () => "Hit a foe, dash to drop your anchor, then knock the foe away from it.",
+        lesson: { todo: "Hit a foe, then dash beside it to drop your anchor." },
+        start(hero) { Object.assign(hero, { answers: [], isTurned: false, anchor: { x: hero.x, y: hero.y } }); },
+        dashed(world, hero) {
+          hero.anchor = { x: hero.x, y: hero.y };
+          if (hero.answers.length) showFork(world, hero);
+        },
+        step(world, hero) {
+          hero.answers = hero.answers.filter(({ body, until }) => !body.gone && until > world.time);
+          hero.circles = [{ ...hero.anchor, r: (this.near + this.far) / 2, level: -hero.limit, until: Infinity }];
+          this.answer(world, hero, hero.anchor);
+        },
+      },
+      crowd: {
+        name: "Everyone", text: "Everyone within sight of me answers, hit or not.",
+        power: ({ low, high }) => `Everyone answers to how far off I am: ${low} close up, ${high} far away.`,
+        lesson: { todo: "Walk up to the foes, then back away. No hit needed." },
+        step(world, hero) {
+          const inSight = world.bodies.filter((body) => (body.isFoe || body.kind === "rock") && !body.gone && gap(body, hero) < (world.mastered("bend") ? 480 : 340));
+          hero.answers = inSight.map((body) => ({ body, until: world.time + 0.25 }));
+          this.answer(world, hero, hero);
+          if (inSight.some((body) => body.isFoe && gap(body, hero) < this.near + 20)) showFork(world, hero);
+        },
+        hit(world, hero, bodies) { for (const body of bodies) world.flow(hero, body, "power"); },
+      },
+    },
+  },
+
+  contrast: {
+    name: "Contrast", mastered: "It reaches far more of them, and lasts twice as long",
+    spots: [["hound", 890, 490], ["hound", 890, 550], ["hound", 940, 520]],
+    power: ({ low, high }) => `What I hit turns ${high}, and everyone near it turns ${low}.`,
+    dash: () => "They swap: the one and the many trade places.",
+    tip: ({ high }) => `Pick one foe in a crowd to turn ${high}. Then dash to swap them.`,
+    start(hero) { Object.assign(hero, { chosen: [], isTurned: false }); },
+    choose(world, hero, one, { x, y } = one) {
+      const mastered = world.mastered("bend"), many = world.bodies.filter((body) => body !== one && !body.keeper && !["hero", "shot"].includes(body.kind) && !body.gone && gap(body, { x, y }) < (mastered ? 270 : 170));
+      hero.isTurned = false;
+      hero.chosen = [one, ...many].map((body, i) => ({ body, side: i ? -1 : 1, until: world.time + (mastered ? 7 : 3.5) }));
+      this.show(world, hero);
+      for (const { body, side } of hero.chosen) world.flow(one, body, side > 0 ? "high" : "low");
+    },
+    show(world, hero) {
+      for (const { body, side, until } of hero.chosen) world.change(body, hero.law, side * hero.limit * (hero.isTurned ? -1 : 1), until - world.time);
+    },
+    hit(world, hero, bodies, center) {
+      const now = hero.chosen.find(({ side }) => side > 0)?.body;
+      const one = bodies.includes(now) ? now : nearestTo(center, bodies.filter((body) => body.isFoe)) ?? bodies.find((body) => body.kind !== "hero");
+      if (one) this.choose(world, hero, one);
+    },
+    dashed(world, hero) {
+      hero.isTurned = !hero.isTurned;
+      for (const one of hero.chosen) one.until = Math.max(one.until, world.time + 2);
+      this.show(world, hero);
+    },
+    step(world, hero) { hero.chosen = hero.chosen.filter(({ body, until }) => !body.gone && until > world.time); },
+    forks: {
+      idol: {
+        name: "Idol", text: "The one I hit stays that way until I hit another, and changes whoever comes near it.",
+        lesson: { todo: "Hit one foe and watch the ones beside it." },
+        choose(world, hero, one) {
+          hero.chosen = [{ body: one, side: 1, until: Infinity }];
+          hero.isTurned = false;
+        },
+        step(world, hero) {
+          hero.chosen = hero.chosen.filter(({ body }) => !body.gone);
+          const [idol] = hero.chosen;
+          if (!idol) return;
+          const level = hero.limit * (hero.isTurned ? -1 : 1);
+          world.change(idol.body, hero.law, level, 0.4);
+          for (const foe of world.foes) if (foe !== idol.body && !foe.gone && gap(foe, idol.body) < (world.mastered("bend") ? 270 : 170)) {
+            world.change(foe, hero.law, -level, 0.4);
+            showFork(world, hero);
+          }
+        },
+      },
+      odd: {
+        name: "Odd one out", text: "I'm the one, and everyone near me is the many.",
+        power: ({ low, high }) => `When I hit, I turn ${high} and everyone near me turns ${low}.`,
+        tip: ({ high }) => `Hit from the middle of a crowd to turn ${high}. Then dash to swap.`,
+        lesson: { todo: "Get close and hit. You change one way, and they change the other." },
+        hit(world, hero, bodies) {
+          if (!bodies.some((body) => body.kind !== "hero")) return;
+          this.choose(world, hero, hero);
+          for (const body of bodies) if (body.kind !== "hero" && !hero.chosen.some((one) => one.body === body)) hero.chosen.push({ body, side: -1, until: world.time + 3.5 });
+          this.show(world, hero);
+          if (hero.chosen.length > 1) showFork(world, hero);
+        },
+      },
+    },
+  },
+
+  orbit: {
+    name: "Orbit", mastered: "Three stones circle you instead of one",
+    spots: [["hound", 890, 490], ["hound", 890, 560]],
+    power: ({ low, high }) => `A ${high} stone circles me. What it touches, or I hit, turns ${low}. When I hit, it circles that spot for a while.`,
+    dash: ({ low, high }) => `My stone flips between ${high} and ${low}. What it touches gets the opposite.`,
+    tip: () => "Stand so your stone sweeps through the foes.",
+    many: 1, grown: 3, reach: 95,
+    start(hero) { Object.assign(hero, { stones: [], turn: 0, side: 1, around: null, hurled: null }); },
+    hit(world, hero, bodies, { x, y }) {
+      for (const body of bodies) world.change(body, hero.law, -hero.limit * hero.side, 3);
+      if (bodies.length) hero.around = { x, y, until: world.time + 2.5 };
+    },
+    dashed(world, hero) { hero.side *= -1; },
+    sideOf(hero) { return hero.side; },
+    step(world, hero, dt) {
+      const many = world.mastered("bend") ? this.grown : this.many;
+      hero.stones = hero.stones.filter((stone) => world.bodies.includes(stone));
+      while (hero.stones.length < many) hero.stones.push(world.add("stone", hero.x, hero.y, { keeper: hero, z: 12 }));
+      if (hero.around?.until < world.time) hero.around = null;
+      if (world.isAsleep) hero.turn = hero.facing + Math.PI;
+      if (world.isAsleep) return hero.stones.forEach((stone) => Object.assign(stone, { x: hero.x, y: hero.y, vx: 0, vy: 0 }));
+      hero.turn += (dt * 3.8 * hero.stones[0].pace) % (Math.PI * 2);
+      hero.stones.forEach((stone, i) => {
+        const angle = hero.turn + (i * Math.PI * 2) / many, reach = this.reach + stone.r - stone.baseR;
+        this.carry(world, hero, stone, ahead(hero.around ?? hero, angle, reach), dt);
+        const level = hero.limit * this.sideOf(hero, i);
+        world.change(stone, hero.law, level, 0.5);
+        for (const body of world.bodies) {
+          if (["hero", "shot", "stone"].includes(body.kind) || body.gone || Math.abs(body.z - stone.z) > 110 || gap(body, stone) > body.r + stone.r + 10) continue;
+          if (world.level(body, hero.law) !== -level) world.flow(stone, body, level > 0 ? "low" : "high");
+          world.change(body, hero.law, -level, 3);
+          if (many > 1) showFork(world, hero);
+        }
+      });
+    },
+    carry(world, hero, stone, to, dt) {
+      const away = gap(stone, to), speed = Math.min(1000, away / dt) / stone.pace, angle = angleTo(stone, to);
+      Object.assign(stone, { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, z: 12, vz: 0 });
+    },
+    forks: {
+      pair: {
+        name: "Two stones", text: "I have two stones, always opposites of each other.", many: 2, grown: 4,
+        power: ({ low, high }) => `Two stones circle me, one ${high} and one ${low}. What they touch gets the opposite.`,
+        dash: () => "My two stones trade places.",
+        lesson: { todo: "Walk close, so both stones sweep through the foes." },
+        sideOf(hero, i) { return hero.side * (i % 2 ? -1 : 1); },
+      },
+      sling: {
+        name: "Sling", text: "My dash hurls the stone ahead of me, through everyone in its way. Then it comes back.",
+        dash: () => "I hurl my stone where I dash. It never flips.",
+        tip: () => "Aim your dash at the foes. The stone gets there first.",
+        lesson: { todo: "Dash towards a foe to hurl your stone at it." },
+        dashed(world, hero) { hero.hurled = { x: hero.x, y: hero.y, angle: hero.facing, since: world.time }; },
+        carry(world, hero, stone, to, dt) {
+          const { hurled } = hero;
+          if (hurled && world.time > hurled.since + 0.7) hero.hurled = null;
+          const goal = hero.hurled ? ahead(hurled, hurled.angle, 60 + (world.time - hurled.since) * 640) : to;
+          BENDS.orbit.carry(world, hero, stone, goal, dt);
+          if (hero.hurled && world.foes.some((foe) => gap(foe, stone) < foe.r + stone.r + 14)) showFork(world, hero);
+        },
+      },
+    },
+  },
+
+  stride: {
+    name: "Stride", mastered: "You swing twice as fast, and what you hand over lasts twice as long",
+    spots: [["hound", 890, 520]],
+    power: ({ low, high }) => `Walking makes me ${high}, and standing still makes me ${low}. What I hit takes it from me, and leaves me the opposite.`,
+    dash: ({ high }) => `I'm ${high} at once.`,
+    tip: ({ low, high }) => `Run up and hit while you're ${high}. Then stand a moment and hit while you're ${low}.`,
+    start(hero) { hero.run = 0; },
+    climbs: (hero) => (hero.wish?.x || hero.wish?.y || hero.dashing ? 1 : -1),
+    hit(world, hero, bodies) {
+      const given = Math.abs(hero.run) < hero.limit * 0.45 ? (Math.sign(hero.run) || 1) * hero.limit * 0.45 : hero.run;
+      if (!bodies.length) return;
+      for (const body of bodies) {
+        world.change(body, hero.law, given, world.mastered("bend") ? 6 : 3);
+        world.flow(hero, body, given > 0 ? "high" : "low");
+      }
+      hero.run = -given;
+    },
+    dashed(world, hero) { hero.run = hero.limit; },
+    step(world, hero, dt) {
+      if (world.isAsleep && !hero.wish?.x && !hero.wish?.y) hero.run = 0;
+      else hero.run = clamp(hero.run + this.climbs(hero) * hero.limit * dt * (world.mastered("bend") ? 2.4 : 1.2), -hero.limit, hero.limit);
+      world.change(hero, hero.law, hero.run, 0.5);
+    },
+    forks: {
+      brush: {
+        name: "Brush past", text: "Whoever I run past takes it from me too, with no hit needed.",
+        lesson: { todo: "Run right past the foe without hitting it." },
+        step(world, hero, dt) {
+          BENDS.stride.step.call(this, world, hero, dt);
+          if (Math.abs(hero.run) < hero.limit * 0.6 || !hero.wish?.x && !hero.wish?.y && !hero.dashing) return;
+          const passed = world.foes.filter((foe) => !foe.gone && gap(foe, hero) < foe.r + hero.r + 34 && Math.abs(world.level(foe, hero.law) - hero.run) > hero.limit * 0.5);
+          if (!passed.length) return;
+          this.hit(world, hero, passed);
+          showFork(world, hero);
+        },
+      },
+      stand: {
+        name: "Stand firm", text: "It works the other way round, and standing still builds me up twice as fast.",
+        power: ({ low, high }) => `Standing still makes me ${high}, and walking makes me ${low}. What I hit takes it from me, and leaves me the opposite.`,
+        dash: ({ low }) => `I'm ${low} at once.`,
+        tip: ({ high }) => `Stand your ground until you're ${high}, then hit.`,
+        lesson: { todo: "Stand still beside the foe for a moment, then hit it." },
+        climbs: (hero) => (hero.wish?.x || hero.wish?.y || hero.dashing ? -1 : 2),
+        hit(world, hero, bodies) {
+          if (bodies.length && hero.run > hero.limit * 0.5) showFork(world, hero);
+          BENDS.stride.hit.call(this, world, hero, bodies);
+        },
+        dashed(world, hero) { hero.run = -hero.limit; },
+      },
+    },
+  },
 };

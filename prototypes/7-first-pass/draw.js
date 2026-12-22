@@ -1,5 +1,5 @@
 const TILT = 0.72;
-const COLORS = { hero: "#f4efe2", ally: "#8fd0a5", hound: "#c4574d", archer: "#c98a3c", brute: "#8e4470", rock: "#8b8f94", shot: "#ffd37a", ram: "#7a4b3a" };
+const COLORS = { hero: "#f4efe2", ally: "#8fd0a5", hound: "#c4574d", archer: "#c98a3c", brute: "#8e4470", rock: "#8b8f94", shot: "#ffd37a", ram: "#7a4b3a", stone: "#5fb6d9" };
 const TONES = { foe: "#ff6b57", shock: "#ffe2a0", crash: "#ffffff", power: "#79d7ff", miss: "#aab2bd", low: "#62c6ff", high: "#ff9a3d", react: "#ffe14d" };
 const LOW = "#62c6ff", HIGH = "#ff9a3d";
 
@@ -324,7 +324,7 @@ function drawMark(ctx, mark, time) {
   ctx.globalAlpha = 1;
 }
 
-const CAUSES = { fall: "fall", crash: "crash", crush: "crushed", swell: "squeezed", merge: "burst", shock: "shockwave", hit: "hit", react: "reaction", tie: "shared", pit: "pit", shot: "arrow" };
+const CAUSES = { fall: "fall", crash: "crash", crush: "crushed", swell: "squeezed", merge: "burst", shock: "shockwave", hit: "hit", react: "reaction", tie: "shared", pit: "pit", shot: "arrow", tear: "torn", topple: "toppled", tread: "trodden", cut: "cut", bruise: "bruised", boom: "boom", sneak: "unheard" };
 
 function label(ctx, text, x, y, color, size = 15) {
   ctx.font = `800 ${size}px system-ui, sans-serif`;
@@ -381,6 +381,7 @@ function drawBody(ctx, body, world) {
   ctx.rotate(kick);
   const springy = clamp((body.bounce - 0.6) / 0.7, 0, 1) * Math.sin(world.time * 16 + body.x) * 0.16;
   const limp = clamp((0.25 - body.bounce) / 0.25, 0, 1) * 0.2;
+  drawStature(ctx, body);
   ctx.scale(1 + heavy * 0.22 + springy + limp, 1 - heavy * 0.22 - springy - limp);
   ctx.globalAlpha = body.down || body.ghost ? 0.35 : 1;
   ctx.beginPath();
@@ -410,6 +411,7 @@ function drawBody(ctx, body, world) {
       ctx.fill();
     }
   }
+  drawSkin(ctx, body, world.time);
   ctx.restore();
   if (body.kind === "ram") drawHorns(ctx, body);
   if (body.windupLeft > 0) oval(ctx, x, body.y, r + 9, null, "#ff6b57", 4);
@@ -423,6 +425,68 @@ function drawBody(ctx, body, world) {
   if (body.kind === "hero" && body !== world.hero && body.name) label(ctx, body.down ? `${body.name} is down` : body.name, x, y - r - 18, COLORS.ally, 15);
   if (body.down && body.helped > 0) oval(ctx, x, body.y, r + 14 * (1 - body.helped / HELP.seconds) + 6, null, "#9be28f", 5);
   if (body.kind === "hero") drawDial(ctx, x + r + 12, y, body.dials[body.law]?.level ?? 0, body.limit);
+}
+
+function drawStature(ctx, { r, tall = 0, lean = 0, leanAngle = 0 }) {
+  if (Math.abs(tall) < 0.1) return;
+  ctx.translate(0, r * 0.8);
+  if (lean) ctx.rotate(Math.cos(leanAngle) * lean * 1.45);
+  if (lean) ctx.scale(1, 1 - Math.abs(Math.sin(leanAngle)) * lean * 0.5);
+  ctx.scale(tall > 0 ? 1 - tall * 0.12 : 1 - tall * 0.2, tall > 0 ? 1 + tall * 0.75 : 1 + tall * 0.38);
+  ctx.translate(0, -r * 0.8);
+}
+
+function drawSkin(ctx, { r, x, edge = 0, noise = 0, slick = 0, sticky = 0 }, time) {
+  ctx.lineWidth = 2;
+  if (edge > 0.3) for (let i = 0; i < 9; i++) {
+    const turn = (i * Math.PI * 2) / 9, long = r + 4 + edge * 7;
+    ctx.beginPath();
+    for (const [by, reach] of [[-0.2, r - 1], [0, long], [0.2, r - 1]]) ctx.lineTo(Math.cos(turn + by) * reach, Math.sin(turn + by) * reach);
+    ctx.fillStyle = "#e9eef2";
+    ctx.fill();
+    ctx.strokeStyle = "#14171c";
+    ctx.stroke();
+  }
+  if (edge < -0.3) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 3 - edge * 2, 0, Math.PI * 2);
+    ctx.lineWidth = -edge * 4 + 2;
+    ctx.strokeStyle = "#d9c7b8";
+    ctx.stroke();
+  }
+  if (sticky > 0.3) for (let i = 0; i < 7; i++) {
+    const turn = (i * Math.PI * 2) / 7 + 0.3;
+    ctx.beginPath();
+    ctx.arc(Math.cos(turn) * (r + 2), Math.sin(turn) * (r + 2), 3 + sticky * 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#d98a2b";
+    ctx.fill();
+  }
+  if (slick > 0.3) for (const [from, to] of [[3.5, 4.6], [4.8, 5.1]]) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.68, from, to);
+    ctx.lineWidth = 2 + slick * 2;
+    ctx.strokeStyle = "#dff6ff";
+    ctx.stroke();
+  }
+  if (noise > 0.3) for (const side of [0, Math.PI]) for (const ring of [0, 1, 2]) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 7 + ring * 7 + Math.sin(time * 18 + x + ring) * 2.5, side - 0.5, side + 0.5);
+    ctx.lineWidth = 1 + noise * 1.2;
+    ctx.strokeStyle = HIGH;
+    ctx.stroke();
+  }
+  if (noise < -0.3) {
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.5, r * 0.45);
+    ctx.lineTo(r * 0.5, r * 0.45);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = LOW;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = "#14171c66";
+    ctx.fill();
+  }
 }
 
 function drawDial(ctx, x, y, level, limit = LIMIT) {

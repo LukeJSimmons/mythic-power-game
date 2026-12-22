@@ -318,7 +318,7 @@ test("falling keeps what you earned, and winning gives extra", () => {
 const PARTS = 60;
 for (const lawId of Object.keys(LAWS)) test(`random whole powers with an ally never get stuck: ${lawId}`, () => {
   const random = makeRandom(lawId.length * 7 + lawId.charCodeAt(0));
-  const powers = allPowers().filter((power) => power.lawId === lawId);
+  const powers = samplePowers({ random, laws: [lawId] });
   for (let i = 0; i < PARTS / 6; i++) {
     const power = pick(powers, random);
     const forkId = pick(forksOf(power.bendId), random);

@@ -20,6 +20,7 @@ const KINDS = {
   ram: { r: 38, hp: 5200, mass: 5, walkSpeed: 60, grip: 900, hit: 32, windup: 1, rest: 1.5, reach: 0, isBoss: true },
   rock: { r: 21, hp: Infinity, mass: 1.8, walkSpeed: 0, grip: 110 },
   shot: { r: 6, hp: Infinity, mass: 0.2, walkSpeed: 0, grip: 0 },
+  stone: { r: 14, hp: Infinity, mass: 1.5, walkSpeed: 0, grip: 0 },
 };
 const ACTIONS = { hit: 0.6, dash: 1 };
 const HIT = { damage: 3, shove: 170 };
@@ -27,6 +28,13 @@ const LAW_HARM = 1.6, AGAIN = 0.35, ECHO = 0.3;
 const REACTION = { wait: 1, delay: 0.12 };
 const FIELD = { reach: 260, strength: 700, most: 1500 };
 const BURST = { reach: 95, damage: 11 };
+const CHANGED = 0.4;
+const TEAR = { speed: 150, harm: 5, wait: 0.5 };
+const TOPPLE = { shove: 60, falls: 0.3, lies: 1.3, harm: 9 };
+const TREAD = { harm: 6, wait: 0.4 };
+const EDGE = { cut: 5, wait: 0.45, bruise: 0.03, most: 24 };
+const NOISE = { reach: 80, harm: 5, sneak: 5, wait: 0.45, heard: 420, bumped: 80 };
+const NOTICE = { still: 0.6, walked: 0.3, crowd: 3, near: 130, strike: 190, later: 0.55 };
 const TOP_SPEED = 1100;
 const GRAVITY = 900;
 const CRASH = 300;
@@ -44,9 +52,9 @@ const nearestTo = (origin, bodies) =>
 class World {
   constructor(power, { random = Math.random, waves = true, unbeatable = false, practice = false, training = false, ally = null, grown = 1, place = ARENA } = {}) {
     this.setPlace(place);
-    Object.assign(this, { random, grown, waves: waves && !practice && !training, practice: practice ? [] : null, spots: PRACTICE, training, actedAt: 0, lesson: null, lessonDone: false, unbeatable, time: 0, wave: 0, felled: 0, nextWaveAt: 0.8, over: false, jolt: 0, reactions: 0, reacting: false, later: [], bodies: [], marks: [] });
+    Object.assign(this, { random, grown, waves: waves && !practice && !training, practice: practice ? [] : null, spots: PRACTICE, training, actedAt: 0, lesson: null, lessonDone: false, unbeatable, time: 0, wave: 0, felled: 0, nextWaveAt: 0.8, over: false, jolt: 0, reactions: 0, reacting: false, later: [], misses: [], threats: new Map(), falling: [], bonds: new Map(), bodies: [], marks: [] });
     this.seen = { moved: 0, hits: 0, most: 0, dashes: 0, fork: false };
-    this.stats = { fall: 0, crash: 0, crush: 0, swell: 0, merge: 0, shock: 0, hit: 0, react: 0, tie: 0, pit: 0, shot: 0, taken: 0 };
+    this.stats = { fall: 0, crash: 0, crush: 0, swell: 0, merge: 0, shock: 0, hit: 0, react: 0, tie: 0, pit: 0, shot: 0, tear: 0, topple: 0, tread: 0, cut: 0, bruise: 0, boom: 0, sneak: 0, taken: 0 };
     this.hero = this.addHero(power, place.start.x, place.start.y);
     this.setAlly(ally);
     if (!training) for (const [x, y] of place.rocks) this.add("rock", x, y, { home: { x, y } });
@@ -84,7 +92,7 @@ class World {
     const others = this.players.filter((other) => other !== hero);
     if (!others.length) return;
     hero.gone = true;
-    this.bodies = this.bodies.filter((body) => body !== hero);
+    this.bodies = this.bodies.filter((body) => body !== hero && body.keeper !== hero);
     this.later = this.later.filter((due) => due.hero !== hero);
     for (const body of this.bodies) if (body.by === hero) body.by = null;
     if (this.hero === hero) this.hero = others[0];
@@ -122,16 +130,18 @@ class World {
   setPower(hero, power) {
     const isShared = this.players.length > 1;
     for (const body of this.bodies) if (!isShared || body === hero || body.by === hero) for (const law of Object.keys(body.dials)) this.restore(body, law);
-    Object.assign(hero, { power, limit: this.limitOf(hero), law: power.lawId, bend: power.bend, dashing: false, reeled: null, leaping: null, stolen: [], ties: [], marked: new Map(), landing: [], circles: [], carriers: new Map() });
+    this.bodies = this.bodies.filter((body) => body.keeper !== hero);
+    Object.assign(hero, { buried: false, ghost: hero.ghost && !hero.buried, power, limit: this.limitOf(hero), law: power.lawId, bend: power.bend, dashing: false, reeled: null, leaping: null, stolen: [], ties: [], marked: new Map(), landing: [], circles: [], carriers: new Map() });
     this.later = this.later.filter((due) => due.hero !== hero);
     hero.bend.start(hero);
   }
 
   setLesson(lesson, allyPower) {
     const { hero } = this;
-    Object.assign(this, { lesson, lessonDone: false, spots: lesson.spots, practice: [], bodies: [hero], ally: null, marks: [], later: [], reactions: 0, seen: { moved: 0, hits: 0, most: 0, dashes: 0, fork: false } });
+    Object.assign(this, { lesson, lessonDone: false, spots: lesson.spots, practice: [], bodies: [hero], ally: null, marks: [], later: [], misses: [], falling: [], bonds: new Map(), reactions: 0, seen: { moved: 0, hits: 0, most: 0, dashes: 0, fork: false } });
     for (const cause of Object.keys(this.stats)) this.stats[cause] = 0;
     Object.assign(hero, { ...lesson.start, z: 0, vx: 0, vy: 0, vz: 0, facing: 0, dashing: false, dials: {}, timers: {}, ready: {}, queued: {}, hp: hero.maxHp });
+    this.actedAt = 0;
     this.setPower(hero, hero.power);
     if (lesson.ally && allyPower) this.setAlly(allyPower);
     this.stepPractice();
@@ -176,10 +186,11 @@ class World {
   }
 
   shape(body) {
-    const wasGhost = body.ghost;
-    Object.assign(body, { mass: body.baseMass, scale: 1, pace: 1, walk: 1, gravity: 1, lift: 0, pull: 0, bounce: 0.4, impact: 1, flung: 1, hold: 1, spring: 1, ghost: false, toughness: 1 });
+    const wasGhost = body.ghost && !body.buried;
+    Object.assign(body, { mass: body.baseMass, scale: 1, pace: 1, walk: 1, gravity: 1, lift: 0, pull: 0, bounce: 0.4, impact: 1, flung: 1, hold: 1, spring: 1, ghost: false, toughness: 1, slick: 0, sticky: 0, tall: 0, edge: 0, bite: 1, noise: 0 });
     for (const [law, dial] of Object.entries(body.dials)) LAWS[law].shape(body, dial.level);
     if (wasGhost && !body.ghost) body.turnedSolid = true;
+    if (body.buried) body.ghost = true;
     body.pace = Math.max(body.kind === "hero" ? 0.6 : 0.08, body.pace);
     body.walk = Math.max(0.5, body.walk);
     body.swelling = body.baseR * body.scale - body.r;
@@ -197,6 +208,7 @@ class World {
   hurt(body, amount, cause, passed = false) {
     if (body.gone || body.down || !Number.isFinite(body.hp) || amount < 0.5) return;
     this.touch(body);
+    if (cause === "shot" && this.striker) amount *= this.striker.bite;
     const by = body.by ?? this.hero;
     if (!passed) for (const other of this.tiedTo(body)) {
       if (cause === "pit" && other.kind === "hero") continue;
@@ -212,7 +224,9 @@ class World {
     this.set(body, "hurt", 0.13);
     if (harm >= 2) this.mark({ type: "number", x: body.x, y: body.y, z: body.z + body.r * 2, text: Math.round(harm), cause, foe: body.isFoe, life: this.training ? 1.4 : 0.7 });
     if (this.training && body.isFoe && !body.weak) body.hp = Math.max(1, body.hp);
+    if (harm >= 1 && cause !== "boom") this.ring(body);
     if (body.kind === "hero") {
+      body.hurtAt = this.time;
       if (harm >= 2) this.as(body, () => body.bend.hurt?.(this, body));
       this.announceEvent("hurt", body);
     }
@@ -243,8 +257,14 @@ class World {
   push(body, angle, impulse, passed = false) {
     this.touch(body);
     if (!passed) for (const other of this.tiedTo(body)) if (other.kind !== "hero") this.push(other, angle, impulse * 0.7, true);
-    body.vx += (Math.cos(angle) * impulse * body.flung) / body.mass;
-    body.vy += (Math.sin(angle) * impulse * body.flung) / body.mass;
+    const speed = (impulse * body.flung) / body.mass;
+    body.vx += Math.cos(angle) * speed;
+    body.vy += Math.sin(angle) * speed;
+    if (speed > TOPPLE.shove) this.topple(body, angle);
+    if (speed > TOPPLE.shove && body.edge < -CHANGED && !this.has(body, "bruised")) {
+      this.set(body, "bruised", 0.2);
+      this.hurt(body, Math.min(EDGE.most, speed * EDGE.bruise * -body.edge) * (body.kind === "hero" ? 0.3 : 1), "bruise");
+    }
     if (body.isFoe && !this.steady(body, impulse)) body.windupLeft = 0;
     this.set(body, "lunging", 0);
     this.set(body, "pushed", 0.25);
@@ -271,23 +291,33 @@ class World {
   hit(hero, angle, distance) {
     const area = this.areaOf(hero, angle, distance);
     const { delay } = hero.power.shape;
-    if (!delay) return this.strike({ hero, area, angle });
-    this.mark({ type: "lob", from: { x: hero.x, y: hero.y, z: hero.z }, to: area.center, life: delay });
-    this.later.push({ at: this.time + delay, power: hero.power, hero, area, angle });
+    if (!delay && !area.steps) return this.strike({ hero, area, angle });
+    if (delay) this.mark({ type: "lob", from: { x: hero.x, y: hero.y, z: hero.z }, to: area.center, life: delay });
+    this.launch({ hero, area, angle }, delay);
   }
 
-  strike({ hero, area, angle, z = hero.z, reacting = false }) {
+  launch(blow, wait = 0) {
+    const struck = new Set();
+    for (const { after = 0, again = false, ...part } of blow.area.steps ?? [{}])
+      this.later.push({ ...blow, at: this.time + wait + after, power: blow.hero.power, area: { ...blow.area, ...part }, struck, again });
+  }
+
+  strike({ hero, area, angle, z = hero.z, reacting = false, struck = new Set(), again = false }) {
+    if (again) struck.clear();
     const { center, origin } = area;
-    const bodies = this.bodies.filter((body) => body !== hero && !body.gone && covers(area, body));
+    const bodies = this.bodies.filter((body) => body !== hero && !body.keeper && !body.gone && !struck.has(body) && covers(area, body));
+    for (const body of bodies) struck.add(body);
     this.reacting = reacting;
-    const foes = bodies.filter(({ isFoe }) => isFoe).length;
+    const foes = [...struck].filter(({ isFoe }) => isFoe).length;
     if (hero === this.hero && !reacting && foes) Object.assign(this.seen, { hits: this.seen.hits + 1, most: Math.max(this.seen.most, foes) });
     this.mark({ type: "area", points: area.points, tone: reacting ? "react" : bodies.length ? "power" : "miss", life: reacting ? 0.4 : 0.25 });
     for (const body of bodies) {
       if (["hero", "shot"].includes(body.kind) || body.ghost || hero.ghost || (origin !== center && Math.abs(body.z - z) > 50)) continue;
       this.push(body, gap(origin, body) > 1 ? angleTo(origin, body) : angle, HIT.shove * Math.sqrt(hero.mass * this.mightOf(hero)) * Math.max(1, hero.pace));
-      this.hurt(body, HIT.damage * Math.sqrt(hero.mass), reacting ? "react" : "hit");
+      this.hurt(body, HIT.damage * Math.sqrt(hero.mass) * (1 + Math.max(0, hero.edge) * 0.5), reacting ? "react" : "hit");
+      if (body.noise < -CHANGED) this.hurt(body, NOISE.sneak * -body.noise, "sneak");
     }
+    if (bodies.length) this.ring(hero);
     hero.bend.hit(this, hero, bodies.filter((body) => !body.gone), center);
     this.reacting = false;
   }
@@ -306,15 +336,18 @@ class World {
       this.mark({ type: "pulse", x, y, r: 45, tone: "react" });
       this.mark({ type: "word", body: { x, y, z, r: 16 }, text: `${reaction.name}!`, tone: "react", life: 0.8 });
       if (shape.delay) this.mark({ type: "lob", from: { x, y, z }, to: area.center, life: REACTION.delay + shape.delay });
-      for (const wait of this.mastered("reaction", hero) ? [0, ECHO] : [0]) this.later.push({ at: this.time + wait + REACTION.delay + (shape.delay ?? 0), power: hero.power, hero, area, angle, z, reacting: true });
+      for (const wait of this.mastered("reaction", hero) ? [0, ECHO] : [0]) this.launch({ hero, area, angle, z, reacting: true }, wait + REACTION.delay + (shape.delay ?? 0));
     }
   }
+
+  get isAsleep() { return this.training && (!this.actedAt || this.time > this.actedAt + 5); }
 
   idles(foe) { return foe.dummy && !(!this.training && this.practice && this.heroes.some(({ power }) => power.reaction.provoked)); }
 
   dash(hero, angle, distance) {
     Object.assign(hero, { dashing: true, facing: angle });
     const heading = hero.power.movement.go(this, hero, angle, distance);
+    this.topple(hero, heading);
     for (const body of this.tiedTo(hero)) this.push(body, heading, DASH * 0.8 * body.mass, true);
     if (hero === this.hero && this.seen.hits) this.seen.dashes++;
     hero.bend.dashed?.(this, hero);
@@ -338,10 +371,14 @@ class World {
     }
     for (const due of this.later) if (due.at <= this.time && due.power === due.hero.power) this.as(due.hero, () => this.strike(due));
     this.later = this.later.filter(({ at }) => at > this.time);
+    this.notice(dt);
     this.sweep(dt);
+    this.stepBonds();
+    this.stepFalling();
     for (const body of this.bodies) {
       this.turnDials(body, dt);
-      if (body.isFoe) this.think(body, dt);
+      if (body.isFoe) this.thinkAloud(body, dt);
+      if (body.leanAt !== undefined) this.lean(body);
       this.walk(body, dt);
       this.rise(body, dt);
       this.travel(body, dt);
@@ -353,6 +390,130 @@ class World {
     if (this.waves) this.stepWaves();
     else if (this.practice) this.stepPractice();
     if (this.lesson?.done(this)) this.lessonDone = true;
+  }
+
+  thinkAloud(foe, dt) {
+    const { restsUntil } = foe, wasReady = foe.windupLeft > 0;
+    this.striker = foe;
+    this.think(foe, dt);
+    this.striker = null;
+    if (foe.windupLeft > 0) {
+      const near = this.heroes.filter((hero) => !hero.down && gap(hero, foe) < NOTICE.strike);
+      return void this.threats.set(foe, new Set([...(wasReady && this.threats.get(foe)) || [], ...near]));
+    }
+    const threatened = this.threats.get(foe) ?? [];
+    this.threats.delete(foe);
+    if (wasReady && foe.restsUntil !== restsUntil) this.misses.push(...[...threatened].map((hero) => ({ hero, since: this.time, at: this.time + NOTICE.later })));
+  }
+
+  notice(dt) {
+    for (const { hero, since, at } of this.misses) if (at <= this.time && !hero.gone && !((hero.hurtAt ?? -1) >= since) && (hero.steppedAt ?? -9) > since - 0.6) this.announceEvent("missed", hero);
+    this.misses = this.misses.filter(({ at }) => at > this.time);
+    for (const foe of this.threats.keys()) if (foe.gone) this.threats.delete(foe);
+    for (const hero of this.heroes) {
+      if (hero.down) continue;
+      if (hero.wish?.x || hero.wish?.y || hero.dashing) Object.assign(hero, { steppedAt: this.time, walked: (hero.walked ?? 0) + dt, stoodFor: 0 });
+      else if (hero.walked > NOTICE.walked && (hero.stoodFor += dt) > NOTICE.still) {
+        hero.walked = 0;
+        this.announceEvent("stood", hero);
+      }
+      if (this.foes.filter((foe) => !foe.gone && gap(foe, hero) < NOTICE.near + foe.r).length >= NOTICE.crowd) this.announceEvent("crowded", hero);
+    }
+  }
+
+  targetOf(foe) {
+    const awake = this.heroes.filter(({ down }) => !down);
+    if (!awake.length) return this.hero;
+    if (foe.noise < -CHANGED) return null;
+    const loud = [...awake, ...this.foes].filter((body) => body !== foe && !body.gone && body.noise > CHANGED && gap(body, foe) < NOISE.heard);
+    return nearestTo(foe, loud) ?? nearestTo(foe, awake.filter((hero) => hero.noise > -CHANGED || gap(hero, foe) < NOISE.bumped));
+  }
+
+  ring(body) {
+    if (body.noise <= CHANGED || this.has(body, "rang")) return;
+    this.set(body, "rang", NOISE.wait);
+    const r = NOISE.reach + body.noise * 30;
+    this.mark({ type: "pulse", x: body.x, y: body.y, r, tone: "high", life: 0.35 });
+    if (body.isFoe) this.hurt(body, NOISE.harm * body.noise * 0.6, "boom");
+    for (const foe of this.foes) {
+      if (foe === body || foe.gone || foe.ghost || gap(foe, body) > r + foe.r) continue;
+      this.push(foe, angleTo(body, foe), 110);
+      this.hurt(foe, NOISE.harm * body.noise, "boom");
+    }
+  }
+
+  topple(body, angle) {
+    if (body.tall <= CHANGED || body.ghost || this.has(body, "toppled")) return;
+    this.set(body, "toppled", TOPPLE.lies);
+    Object.assign(body, { leanAngle: angle, leanAt: this.time });
+    this.falling.push({ body, angle, tall: body.tall, at: this.time + TOPPLE.falls });
+  }
+
+  stepFalling() {
+    const due = this.falling.filter(({ at }) => at <= this.time);
+    this.falling = this.falling.filter(({ at }) => at > this.time);
+    for (const { body, angle, tall } of due) {
+      if (body.gone || body.down) continue;
+      const long = (60 + 55 * tall) * body.scale, half = body.r + 8;
+      const area = { points: [ahead(body, angle, 0, -half), ahead(body, angle, long, -half), ahead(body, angle, long, half), ahead(body, angle, 0, half)] };
+      this.mark({ type: "area", points: area.points, tone: "shock", life: 0.35 });
+      this.jolt = Math.max(this.jolt, 5);
+      for (const foe of this.foes) {
+        if (foe === body || foe.gone || foe.ghost || foe.z > 60 || !covers(area, foe)) continue;
+        this.push(foe, angle, 200);
+        this.hurt(foe, TOPPLE.harm * tall * Math.sqrt(Math.min(2, body.mass)), "topple");
+      }
+      if (!body.isFoe) continue;
+      this.set(body, "pushed", 0.6);
+      this.hurt(body, TOPPLE.harm * tall * 0.7, "topple");
+    }
+  }
+
+  lean(body) {
+    if (!this.has(body, "toppled")) return void (body.lean = 0);
+    const age = this.time - body.leanAt;
+    body.lean = Math.min(clamp(age / TOPPLE.falls, 0, 1) ** 2, clamp((TOPPLE.lies - age) / 0.3, 0, 1));
+  }
+
+  tread(flat, other) {
+    if (flat.tall >= -CHANGED || this.has(flat, "trodden") || (flat.kind === "hero" && other.kind === "hero") || (other.tall < -CHANGED && other.kind !== "hero")) return;
+    this.set(flat, "trodden", TREAD.wait);
+    this.hurt(flat, (flat.kind === "hero" ? 1.5 : TREAD.harm) * -flat.tall * Math.sqrt(Math.min(3, other.mass)), "tread");
+  }
+
+  cut(sharp, other) {
+    if (sharp.edge <= CHANGED || this.has(other, "cut") || (sharp.kind === "hero" && other.kind === "hero")) return;
+    this.set(other, "cut", EDGE.wait);
+    const passing = Math.hypot(sharp.vx * sharp.pace - other.vx * other.pace, sharp.vy * sharp.pace - other.vy * other.pace);
+    this.hurt(other, (EDGE.cut + 4 * sharp.edge + Math.min(10, passing * 0.015)) * (other.kind === "hero" ? 0.35 : 1), "cut");
+  }
+
+  stick(a, b) {
+    if (Math.max(a.sticky, b.sticky) <= CHANGED || (a.kind === "hero" && b.kind === "hero") || this.has(a, "torn") || this.has(b, "torn")) return;
+    this.bonds.set(`${a.id}:${b.id}`, [a, b]);
+  }
+
+  stepBonds() {
+    for (const [key, [a, b]] of this.bonds) {
+      const sticky = Math.max(a.sticky, b.sticky), apart = gap(a, b) - a.r - b.r;
+      if (a.gone || b.gone || a.ghost || b.ghost || sticky <= CHANGED || Math.abs(a.z - b.z) > 60) {
+        this.bonds.delete(key);
+        continue;
+      }
+      const speed = Math.hypot(a.vx * a.pace - b.vx * b.pace, a.vy * a.pace - b.vy * b.pace);
+      if (speed > TEAR.speed || apart > 45) {
+        this.bonds.delete(key);
+        for (const body of [a, b]) this.set(body, "torn", TEAR.wait);
+        this.mark({ type: "pulse", x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: 32, tone: "crash", life: 0.25 });
+        for (const body of [a, b]) if (body.kind !== "hero") this.hurt(body, (TEAR.harm + Math.min(400, speed) * 0.025) * sticky, "tear");
+        continue;
+      }
+      const vx = (a.vx * a.mass + b.vx * b.mass) / (a.mass + b.mass), vy = (a.vy * a.mass + b.vy * b.mass) / (a.mass + b.mass);
+      const close = clamp(apart, 0, 30) * 6, angle = angleTo(a, b);
+      Object.assign(a, { vx: vx + Math.cos(angle) * close, vy: vy + Math.sin(angle) * close });
+      Object.assign(b, { vx: vx - Math.cos(angle) * close, vy: vy - Math.sin(angle) * close });
+      for (const body of [a, b]) if (body.isFoe && !KINDS[body.kind].isBoss) body.windupLeft = 0;
+    }
   }
 
   helpUp(dt) {
@@ -384,7 +545,7 @@ class World {
       let x = 0, y = 0;
       for (const source of sources) {
         const away = gap(source, body), reach = FIELD.reach * Math.sqrt(source.scale);
-        if (source === body || away > reach || away < 2) continue;
+        if (source === body || source.keeper === body || away > reach || away < 2) continue;
         const force = FIELD.strength * source.pull * (1 - away / reach) ** 0.5;
         x += ((source.x - body.x) / away) * force;
         y += ((source.y - body.y) / away) * force;
@@ -416,7 +577,7 @@ class World {
     const speed = body.down ? 0 : body.walkSpeed * body.walk * (aloft ? 0.5 : 1);
     const wish = body.wish ?? { x: 0, y: 0 };
     const x = wish.x * speed - body.vx, y = wish.y * speed - body.vy;
-    const grip = body.grip * dt * (aloft ? 0.25 : 1) * (body.kind === "hero" ? Math.max(0.75, body.hold) : body.hold) * (this.has(body, "swept") && body.kind !== "hero" ? 0.35 : 1);
+    const grip = body.grip * dt * (aloft ? 0.25 : 1) * (body.kind === "hero" ? Math.max(body.slick > CHANGED ? 0.25 : 0.75, body.hold) : body.hold) * (this.has(body, "swept") && body.kind !== "hero" ? 0.35 : 1);
     const share = Math.min(1, grip / (Math.hypot(x, y) || 1));
     body.vx += x * share;
     body.vy += y * share;
@@ -455,7 +616,7 @@ class World {
       const r = this.shockReach(force);
       this.mark({ type: "pulse", x: body.x, y: body.y, r, tone: "shock" });
       for (const foe of this.foes) if (foe !== body && !foe.ghost && foe.z < (body.leaping ? 130 : 30) && gap(foe, body) < r + foe.r) {
-        this.push(foe, angleTo(body, foe), 160);
+        this.push(foe, angleTo(body, foe), 220);
         this.hurt(foe, Math.min(45, (force - 250) * 0.055) * (foe.z < 30 ? 1 : 0.6), "shock");
       }
       if (body.dashing) this.announceEvent("crashed", body);
@@ -469,7 +630,11 @@ class World {
 
   endDash(hero) {
     Object.assign(hero, { dashing: false, leaping: null });
-    this.as(hero, () => hero.bend.landed?.(this, hero));
+    this.as(hero, () => {
+      hero.power.movement.ends?.(this, hero);
+      hero.bend.landed?.(this, hero);
+    });
+    this.announceEvent("dashed", hero);
   }
 
   speedOf(body) { return Math.hypot(body.vx, body.vy) * body.pace; }
@@ -560,11 +725,22 @@ class World {
     for (let i = 0; i < solid.length; i++)
       for (let j = i + 1; j < solid.length; j++) {
         const a = solid[i], b = solid[j];
+        if ((a.keeper && b.kind === "hero") || (b.keeper && a.kind === "hero") || (a.keeper && a.keeper === b.keeper)) continue;
         const overlap = a.r + b.r - gap(a, b);
         if (overlap <= -SWELL_REACH || Math.abs(a.z - b.z) > 40) continue;
         this.swell(a, b);
         this.swell(b, a);
+        if (overlap > -6) {
+          this.cut(a, b);
+          this.cut(b, a);
+          this.stick(a, b);
+        }
         if (overlap <= 0) continue;
+        if (Math.min(a.tall, b.tall) < -CHANGED) {
+          this.tread(a, b);
+          this.tread(b, a);
+          continue;
+        }
         this.crash(a, b);
         this.crush(a, b);
         const angle = gap(a, b) > 0.01 ? angleTo(a, b) : i;
@@ -579,7 +755,7 @@ class World {
   solidify(body, solid) {
     body.turnedSolid = false;
     if (body.z <= 0 && this.overPit(body)) return this.dropIn(body);
-    const near = [...this.place.posts, ...solid].filter((other) => other !== body
+    const near = [...this.place.posts, ...solid].filter((other) => other !== body && !(body.keeper && other.kind === "hero")
       && Math.abs((other.z ?? 0) - body.z) < 40 && gap(body, other) < BURST.reach * Math.sqrt(body.scale) + other.r);
     this.mark({ type: "pulse", x: body.x, y: body.y, r: BURST.reach * Math.sqrt(body.scale), tone: "crash" });
     if (body.kind !== "hero") this.hurt(body, BURST.damage, "merge");
@@ -600,14 +776,15 @@ class World {
   crash(a, b) {
     const angle = angleTo(a, b);
     const closing = (a.vx * a.pace - b.vx * b.pace) * Math.cos(angle) + (a.vy * a.pace - b.vy * b.pace) * Math.sin(angle);
-    if (closing < CRASH || (this.has(a, "crashed") && this.has(b, "crashed"))) return;
+    const slick = 1 + Math.max(a.slick, b.slick);
+    if (closing < CRASH / slick || (this.has(a, "crashed") && this.has(b, "crashed"))) return;
     for (const [body, other, way] of [[a, b, angle + Math.PI], [b, a, angle]]) {
       const swift = this.speedOf(body) > this.speedOf(other);
       this.set(body, "crashed", 0.35);
       const isHero = body.kind === "hero";
       if (isHero && body.bounce > 0.8) this.push(body, way, closing * body.bounce * body.mass);
       if (isHero && (swift || other.kind === "hero")) continue;
-      this.hurt(body, Math.min(60, (closing - 180) * 0.05 * Math.sqrt(other.mass) * other.spring) * body.impact * (isHero ? 0.4 : 1), "crash");
+      this.hurt(body, Math.min(60, (closing * (slick > 1 ? 1 + slick * 0.25 : 1) - 180 / slick) * 0.05 * Math.sqrt(other.mass) * other.spring) * body.impact * (isHero ? 0.4 : 1), "crash");
       this.push(body, way, Math.min(700, closing * 0.6) * Math.sqrt(other.mass));
     }
     const spot = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: a.z };
@@ -635,7 +812,7 @@ class World {
 
   rest(foe, dt) {
     foe.wish = { x: 0, y: 0 };
-    const stirred = foe.z > 1 || this.has(foe, "pushed") || this.has(foe, "swept") || Object.values(foe.dials).some(({ target, level }) => target || Math.abs(level) > 0.05);
+    const stirred = foe.z > 1 || this.has(foe, "pushed") || (this.has(foe, "swept") && !foe.shootsAt) || Object.values(foe.dials).some(({ target, level }) => target || Math.abs(level) > 0.05);
     if (stirred) Object.assign(foe, { calmAt: this.time + 1.5, windupLeft: 0 });
     if (this.time < (foe.calmAt ?? 0)) return;
     const away = gap(foe, foe.home);
@@ -643,7 +820,7 @@ class World {
     if (away > 5 && !isStuck) return this.foeWalks(foe, angleTo(foe, foe.home));
     Object.assign(foe, { ...foe.home, vx: 0, vy: 0, hp: foe.maxHp, facing: Math.PI });
     const target = foe.shootsAt?.(this);
-    if (!target || gap(foe, target) > 300) return Object.assign(foe, { windupLeft: 0 });
+    if (!target || (gap(foe, target) > 300 && !(foe.windupLeft > 0))) return Object.assign(foe, { windupLeft: 0 });
     foe.facing = angleTo(foe, target);
     if (foe.windupLeft > 0) {
       foe.windupLeft -= dt;
@@ -653,9 +830,10 @@ class World {
 
   think(foe, dt) {
     if (this.training) return this.rest(foe, dt);
-    const target = nearestTo(foe, this.heroes.filter((hero) => !hero.down)) ?? this.hero;
-    const away = gap(foe, target) - target.r - foe.r;
+    const target = this.targetOf(foe);
     foe.wish = { x: 0, y: 0 };
+    if (!target) return void (foe.windupLeft = 0);
+    const away = gap(foe, target) - target.r - foe.r;
     const idle = this.idles(foe);
     if (idle && foe.home && gap(foe, foe.home) > 30 && !this.has(foe, "pushed") && foe.z <= 6) {
       this.foeWalks(foe, angleTo(foe, foe.home));
@@ -710,8 +888,8 @@ class World {
     shot.life -= dt * shot.pace;
     const out = shot.x < 0 || shot.y < 0 || shot.x > this.place.width || shot.y > this.place.height;
     const struck = this.bodies.find((body) => body !== shot && body.kind !== "shot" && body !== shot.owner && !body.down && !body.ghost && !shot.ghost
-      && (!body.isFoe || shot.bent) && Math.abs(body.z + 15 - shot.z) < 40 && gap(body, shot) < body.r + shot.r);
-    if (struck) this.hurt(struck, (shot.hits ? shot.hits / 1.02 : 8) * shot.scale * shot.scale * shot.mass ** 0.2 * 1.4 * Math.max(0.5, shot.pace), "shot");
+      && (!body.isFoe || shot.bent || body.noise > CHANGED) && body.tall > -CHANGED && Math.abs(body.z + 15 - shot.z) < 40 && gap(body, shot) < body.r + shot.r);
+    if (struck) this.hurt(struck, (shot.hits ? shot.hits / 1.02 : 8) * shot.scale * shot.scale * shot.mass ** 0.2 * 1.4 * Math.max(0.5, shot.pace) * shot.bite, "shot");
     const blocked = shot.z < 40 && !shot.ghost && this.place.posts.some((post) => gap(post, shot) < post.r + shot.r);
     if (struck || out || blocked || shot.life <= 0) shot.gone = true;
   }
