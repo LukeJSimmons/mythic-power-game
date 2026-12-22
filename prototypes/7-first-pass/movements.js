@@ -4,6 +4,9 @@ const LEAP_RISE = 480, LEAP_REACH = 340;
 const CHARGE_SPEED = 430, CHARGE_TURN = 4.5;
 const REEL_SPEED = 600, REEL_REACH = 340, REEL_CATCH = 45;
 const KICK_REACH = 150;
+const DIVE_SPEED = 460, DIVE_REACH = 320, DIVE_BURST = 80;
+const WHIRL_REACH = 95, WHIRL_SPEED = 430;
+const BOUNCE_SPEED = 640;
 const LEFT_SIDE = { start: { x: 620, y: 520 } };
 
 const MOVEMENTS = {
@@ -130,6 +133,111 @@ const MOVEMENTS = {
       world.set(hero, "dash", 0.24);
       Object.assign(hero, along((DASH * hero.flung) / hero.mass ** 0.7, away), { vz: Math.max(hero.vz, 230) });
       return away;
+    },
+  },
+
+  dive: {
+    name: "Dive", mastered: "You can dive twice in a row", suffix: ", dive", text: "I slip under the ground, where nothing can touch me, and burst up where I aimed. Whoever is there is thrown into the air.", aims: true, grounded: true, wait: 1.4,
+    lesson: { ...LEFT_SIDE, todo: (dash) => `Aim at the foes and ${dash}. Come up beneath them.`, spots: [["hound", 440, 495], ["hound", 440, 545]], done: ({ foes }) => foes.some(({ z }) => z > 15) },
+    go(world, hero, angle, distance) {
+      const away = clamp(distance, 70, DIVE_REACH);
+      const spot = { x: clamp(hero.x + Math.cos(angle) * away, hero.r, world.place.width - hero.r), y: clamp(hero.y + Math.sin(angle) * away, hero.r, world.place.height - hero.r), r: hero.r + 4 };
+      world.climbOut(spot);
+      Object.assign(hero, { buried: true, z: 0, vz: 0, divesTo: spot });
+      world.set(hero, "dash", Math.max(0.15, gap(hero, spot) / DIVE_SPEED));
+      return angleTo(hero, spot);
+    },
+    step(world, hero, dt) {
+      const left = gap(hero, hero.divesTo), speed = Math.min(DIVE_SPEED, left / dt) / hero.pace;
+      Object.assign(hero, along(speed, angleTo(hero, hero.divesTo)), { z: 0, vz: 0 });
+      if (world.time < (hero.dustAt ?? 0)) return;
+      hero.dustAt = world.time + 0.05;
+      world.mark({ type: "dust", x: hero.x, y: hero.y, r: hero.r * 0.8, life: 0.6 });
+    },
+    ends(world, hero) {
+      if (!hero.buried) return;
+      hero.buried = false;
+      Object.assign(hero, { vx: 0, vy: 0, vz: 200 });
+      world.climbOut(hero);
+      const reach = DIVE_BURST * Math.sqrt(Math.max(1, hero.scale));
+      world.mark({ type: "pulse", x: hero.x, y: hero.y, r: reach, tone: "shock" });
+      world.jolt = Math.max(world.jolt, 6);
+      for (const body of world.bodies) {
+        if (["hero", "shot"].includes(body.kind) || body.keeper === hero || body.ghost || Math.abs(body.z - hero.z) > 60 || gap(hero, body) > reach + body.r) continue;
+        world.push(body, angleTo(hero, body), 190 * Math.sqrt(hero.mass));
+        body.vz = Math.max(body.vz, clamp(400 * Math.sqrt(hero.mass / body.mass) * body.flung, 0, 620));
+        world.hurt(body, 5 * Math.sqrt(hero.mass), "hit");
+      }
+    },
+    shows(world, hero, angle, distance) {
+      const away = clamp(distance, 70, DIVE_REACH), { x, y } = hero.dashing && hero.buried ? hero.divesTo : ahead(hero, angle, away);
+      return [{ type: "spot", x, y, r: DIVE_BURST * Math.sqrt(Math.max(1, hero.scale)) }];
+    },
+  },
+
+  whirl: {
+    name: "Whirl", mastered: "You can whirl twice in a row", suffix: ", whirl", text: "I spin and swing everyone close around me, then let go. They all fly where I aimed.", aims: true, wait: 1.5,
+    lesson: { ...LEFT_SIDE, todo: (dash) => `Aim at the foe beside you and ${dash}. It's swung round and thrown.`, spots: [["hound", 550, 500], ["hound", 550, 545]], done: ({ foes }) => foes.some((foe) => gap(foe, foe.home) > 90) },
+    reach: (hero) => WHIRL_REACH * Math.max(1, Math.sqrt(hero.scale)),
+    caught(world, hero) {
+      if (hero.ghost) return [];
+      return world.bodies.filter((body) => !["hero", "shot"].includes(body.kind) && body.keeper !== hero && !body.gone && !body.ghost && Math.abs(body.z - hero.z) < 60 && gap(hero, body) < this.reach(hero) + body.r);
+    },
+    go(world, hero, angle) {
+      world.set(hero, "dash", 0.6);
+      hero.whirlsTo = angle;
+      return angle;
+    },
+    step(world, hero, dt) {
+      const { x, y } = hero.wish ?? { x: 0, y: 0 };
+      Object.assign(hero, { vx: x * hero.walkSpeed, vy: y * hero.walkSpeed, facing: hero.facing + dt * 21 });
+      for (const body of this.caught(world, hero)) {
+        const out = angleTo(hero, body), heft = Math.min(1, Math.sqrt(hero.mass / body.mass)) * Math.min(1.2, body.flung);
+        const swing = along(WHIRL_SPEED * heft, out + Math.PI / 2), hold = along((hero.r + body.r + 25 - gap(hero, body)) * 6 * heft, out);
+        Object.assign(body, { vx: (swing.vx + hold.vx) / body.pace, vy: (swing.vy + hold.vy) / body.pace, windupLeft: 0 });
+        world.set(body, "pushed", 0.2);
+        world.set(body, "crashed", 0.05);
+      }
+    },
+    ends(world, hero) {
+      if (hero.whirlsTo === undefined || hero.whirlsTo === null) return;
+      hero.facing = hero.whirlsTo;
+      for (const body of this.caught(world, hero)) {
+        Object.assign(body, { vx: 0, vy: 0, vz: Math.max(body.vz, 120) });
+        world.set(body, "crashed", 0);
+        world.push(body, hero.whirlsTo, 620 * Math.sqrt(hero.mass) * Math.max(1, hero.pace));
+        world.hurt(body, 5 * Math.sqrt(hero.mass), "hit");
+      }
+      hero.whirlsTo = null;
+    },
+    shows(world, hero) { return [{ type: "spot", x: hero.x, y: hero.y, r: this.reach(hero) }]; },
+  },
+
+  ricochet: {
+    name: "Ricochet", mastered: "You can ricochet twice in a row", suffix: ", ricochet", text: "I shoot forward and bounce off whoever I hit, straight at the next one, up to four times.", grounded: true, wait: 1.5,
+    lesson: { ...LEFT_SIDE, todo: (dash) => `Aim at the nearest foe and ${dash}. You bounce on to the next.`, spots: [["hound", 500, 520], ["hound", 430, 420], ["hound", 400, 590]], done: ({ foes }) => foes.filter((foe) => gap(foe, foe.home) > 12).length > 1 },
+    go(world, hero, angle) {
+      world.set(hero, "dash", 0.45);
+      Object.assign(hero, along(BOUNCE_SPEED, angle), { bounces: 4, heading: angle });
+      return angle;
+    },
+    step(world, hero) {
+      const { width, height } = world.place, { x, y, r } = hero;
+      if ((x <= r + 1 && Math.cos(hero.heading) < 0) || (x >= width - r - 1 && Math.cos(hero.heading) > 0)) hero.heading = Math.PI - hero.heading;
+      if ((y <= r + 1 && Math.sin(hero.heading) < 0) || (y >= height - r - 1 && Math.sin(hero.heading) > 0)) hero.heading *= -1;
+      const isOpen = (body) => body.isFoe && !body.gone && !body.ghost && !world.has(body, "bounced");
+      const met = hero.ghost ? null : world.foes.find((foe) => isOpen(foe) && Math.abs(foe.z - hero.z) < 60 && gap(foe, hero) < foe.r + r + 12);
+      if (met) {
+        world.set(met, "bounced", 1);
+        world.push(met, angleTo(hero, met), 330 * Math.sqrt(hero.mass) * Math.max(1, hero.pace));
+        world.hurt(met, 6 * Math.sqrt(hero.mass), "hit");
+        world.jolt = Math.max(world.jolt, 5);
+        hero.bounces--;
+        const next = nearestTo(hero, world.foes.filter((foe) => isOpen(foe) && gap(foe, hero) < 320));
+        hero.heading = next ? angleTo(hero, next) : angleTo(met, hero);
+        world.set(hero, "dash", hero.bounces > 0 && next ? 0.6 : 0.12);
+      }
+      Object.assign(hero, along(BOUNCE_SPEED, hero.heading), { facing: hero.heading });
     },
   },
 };

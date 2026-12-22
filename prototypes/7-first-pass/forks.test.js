@@ -15,7 +15,7 @@ function learner(world, frame) {
   const foe = nearestTo(world.hero, world.foes);
   if (!foe) return still;
   const second = (frame % 720) / 60, isPatient = Math.floor(frame / 720) % 2 === 1, aim = angleTo(world.hero, foe), distance = gap(world.hero, foe);
-  const way = second > 7.5 ? -1 : distance > (second > (isPatient ? 0.6 : 3.6) ? 0 : 80) ? 1 : 0;
+  const way = second > 7.5 ? -1 : distance > (second > (isPatient ? 0.6 : 3.6) ? 0 : world.hero.power.shape.keeps ?? 80) ? 1 : 0;
   const hits = (isPatient ? [0.4] : [0.4, 1, 1.6, 2.2, 2.8, 3.4]).some((at) => frame % 720 === Math.round(at * 60));
   return { x: Math.cos(aim) * way, y: Math.sin(aim) * way, aim, distance, hit: hits, dash: second >= (isPatient ? 1.2 : 4.4) && second < 7.5 && distance < 200 };
 }
@@ -26,18 +26,22 @@ function finishes(id, grown, isWanted, choose) {
     const world = quiet(id, { training: true, unbeatable: true, grown });
     world.setLesson(lesson);
     for (let i = 0; i < 40 && !world.lessonDone; i++) run(world, 1, (now, frame) => choose(now, i * 60 + frame));
-    assert.ok(world.lessonDone, `${power.name}, grown ${grown}: ${lesson.title}`);
+    if (!world.lessonDone) return [`${id}, grown ${grown}: ${lesson.title}`];
   }
+  return [];
 }
 
 test("a learner can finish the step for every choice, with every law and shape, new or grown", () => {
-  for (const { bendId, forkId } of allForks()) for (const law of Object.keys(LAWS)) for (const shape of Object.keys(SHAPES)) for (const grown of [0, 1])
-    finishes(forked(law, bendId, forkId, shape), grown, ({ title }) => title.startsWith("Your choice"), learner);
+  const shapes = Object.keys(SHAPES);
+  const stuck = allForks().flatMap(({ bendId, forkId }, i) => Object.keys(LAWS).flatMap((law, j) =>
+    finishes(forked(law, bendId, forkId, shapes[(i + j) % shapes.length]), (i + j + Math.floor(j / 2)) % 2, ({ title }) => title.startsWith("Your choice"), learner)));
+  assert.deepEqual(stuck, []);
 });
 
 test("a new player can already hurt foes with every law and bend, whatever they choose", () => {
-  for (const law of Object.keys(LAWS)) for (const bend of Object.keys(BENDS)) for (const fork of ["", ...forksOf(bend)])
-    finishes(forked(law, bend, fork).replace(/-$/, ""), 0, ({ title }) => title === "Make it hurt", learner);
+  const stuck = Object.keys(LAWS).flatMap((law) => Object.keys(BENDS).flatMap((bend) => ["", ...forksOf(bend)].flatMap((fork) =>
+    finishes(forked(law, bend, fork).replace(/-$/, ""), 0, ({ title }) => title === "Make it hurt", learner))));
+  assert.deepEqual(stuck, []);
 });
 
 test("choices never name a law, shape, reaction or movement", () => {

@@ -20,4 +20,24 @@ const REACTIONS = {
     when: (hero, event, body) => event === "hurt" && body !== hero && gap(hero, body) < 320,
     lesson: { todo: "Stay near your ally while the archer shoots them.", ally: { x: 1000, y: 830 }, spots: [["archer", 1220, 830, { shootsAt: (world) => world.ally }], ["hound", 955, 775], ["hound", 950, 885]] },
   },
+  dodge: {
+    name: "Dodge", suffix: ", on a dodge", text: "When a foe strikes at me and misses, my hit goes off around me.", mastered: "When a foe misses you, your hit goes off twice", provoked: true,
+    when: (hero, event, body) => event === "missed" && body === hero,
+    lesson: { todo: "Walk close to the foe on the right. When it's ringed in red, step away.", start: { x: 880, y: 830 }, spots: [["hound", 1080, 830, { shootsAt: (world) => world.hero }], ["hound", 940, 740], ["hound", 940, 920]] },
+  },
+  still: {
+    name: "Stillness", suffix: ", when still", text: "When I stop and stand still for a moment, my hit goes off around me.", mastered: "When you stand still, your hit goes off twice",
+    when: (hero, event, body) => event === "stood" && body === hero,
+    lesson: { todo: "Walk in between the foes, then stand still.", start: { x: 880, y: 830 }, spots: [["hound", 1050, 780], ["hound", 1050, 880]] },
+  },
+  landing: {
+    name: "Landing", suffix: ", when I land", text: "When my dash ends, my hit goes off there.", mastered: "When your dash ends, your hit goes off twice",
+    when: (hero, event, body) => event === "dashed" && body === hero,
+    lesson: { todo: "Dash at the nearest foe.", start: { x: 880, y: 830 }, spots: [["hound", 1040, 830], ["hound", 1080, 780], ["hound", 1080, 880]] },
+  },
+  crowd: {
+    name: "Crowd", suffix: ", when crowded", text: "While three foes or more are close to me, my hit keeps going off around me.", mastered: "While foes crowd you, your hit goes off twice as often",
+    when: (hero, event, body) => event === "crowded" && body === hero,
+    lesson: { todo: "Walk in among all three.", start: { x: 860, y: 830 }, spots: [["hound", 1060, 780], ["hound", 1060, 880], ["hound", 1110, 830]] },
+  },
 };

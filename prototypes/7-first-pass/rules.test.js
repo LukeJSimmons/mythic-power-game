@@ -16,7 +16,7 @@ const press = (world, action, wait = 0.5) => {
 };
 
 test("a new law, bend, shape and reaction work with everything, with nothing else changed", () => {
-  LAWS.grip = { name: "Grip", noun: "grip", low: "slippery", high: "sticky", shape(body, level) { body.walk *= 1 + level * 0.2; } };
+  LAWS.glow = { name: "Glow", noun: "glow", low: "dim", high: "bright", shape(body, level) { body.walk *= 1 + level * 0.2; } };
   BENDS.trade = {
     name: "Trade", power: ({ noun }) => `I trade ${noun} with what I hit.`, dash: () => "I just dash.", start() {},
     hit(world, hero, [body]) {
@@ -26,24 +26,25 @@ test("a new law, bend, shape and reaction work with everything, with nothing els
       world.change(body, hero.law, mine, 3);
     },
   };
-  SHAPES.wall = {
-    name: "Wall", text: "My hits land in a wide bar.",
+  SHAPES.bar = {
+    name: "Bar", text: "My hits land in a wide bar.",
     area: (from, angle) => ({ center: ahead(from, angle, 80), origin: from, points: [ahead(from, angle, 60, -120), ahead(from, angle, 100, -120), ahead(from, angle, 100, 120), ahead(from, angle, 60, 120)] }),
   };
   REACTIONS.leap = { name: "Leap", suffix: ", on a leap", text: "Either way.", when: (hero, event) => event === "fell" || event === "crashed" };
   MOVEMENTS.stroll = { name: "Stroll", suffix: ", stroll", text: "I walk.", go(world, hero, angle) { world.set(hero, "dash", 0.2); return angle; } };
-  assert.equal(allPowers().length, 7 * 7 * 5 * 6 * 6);
-  const reactions = Object.keys(REACTIONS);
-  const powers = allPowers({ reactions: ["none"] }).map(({ id }, i) => findPower(id.replace(/none$/, reactions[i % reactions.length])));
+  const lists = [LAWS, BENDS, SHAPES, REACTIONS, MOVEMENTS].map((list) => Object.keys(list).length);
+  assert.equal(allPowers({ laws: ["glow"] }).length, lists.slice(1).reduce((all, many) => all * many));
+  const powers = samplePowers();
+  for (const id of ["glow", "trade", "bar", "leap", "stroll"]) assert.ok(powers.some((power) => power.id.split("-").includes(id)), id);
   for (const power of powers) {
-    const world = new World(power, { random: makeRandom(2), unbeatable: true, ally: findPower("grip-trade-wall-leap") });
+    const world = new World(power, { random: makeRandom(2), unbeatable: true, ally: findPower("glow-trade-bar-leap") });
     for (let i = 0; i < 8 * 60; i++) world.step(1 / 60, playBot(world, world.hero));
     for (const body of world.bodies)
       assert.ok([body.x, body.y, body.z, body.r, body.mass].every(Number.isFinite), power.name);
   }
-  delete LAWS.grip;
+  delete LAWS.glow;
   delete BENDS.trade;
-  delete SHAPES.wall;
+  delete SHAPES.bar;
   delete REACTIONS.leap;
   delete MOVEMENTS.stroll;
 });

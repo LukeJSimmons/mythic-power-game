@@ -1,5 +1,5 @@
 const SHARED = ["place", "ally"];
-const PRIVATE = new Set(["bend", "input", "struck", "landing", "stolen", "calmAt", "gone"]);
+const PRIVATE = new Set(["bend", "input", "struck", "landing", "stolen", "calmAt", "gone", "answers", "chosen", "walked", "stoodFor", "steppedAt", "hurtAt", "around", "hurled", "turn"]);
 const MISSING = Symbol("missing");
 
 const isBody = (value) => value.id !== undefined && value.kind !== undefined;
