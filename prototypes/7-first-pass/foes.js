@@ -1,11 +1,21 @@
+const FOES = {}, WORTH = {};
+
+function addFoe(kind, { body, worth, ...ways }) {
+  KINDS[kind] = body;
+  WORTH[kind] = worth;
+  FOES[kind] = ways;
+}
+
 const PACK = { ring: 135, near: 125, lunge: 540, lasts: 0.42, patience: 1.6, hit: 17, pace: 1.25 };
 const BOWMAN = { flees: 230, keeps: 290, shot: 17, arrow: 270, pace: 1.3 };
 const SLAM = { reach: 95, hit: 26, shove: 520, jams: 1.1, flinch: 130 };
 
 const turnFrom = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
-const CUNNING = {
-  hound(world, foe, target, dt) {
+addFoe("hound", {
+  name: "Hound", worth: 1,
+  body: { r: 15, hp: 28, mass: 1, walkSpeed: 165, grip: 700, hit: 7, windup: 0.4, rest: 1.2, reach: 60, lunge: 430 },
+  think(world, foe, target, dt) {
     if (world.has(foe, "lunging")) {
       const touches = !foe.ghost && !target.ghost && target.z < 40 && foe.z < 40 && gap(foe, target) < foe.r + target.r + 7;
       if (!touches || foe.bitten) return;
@@ -40,8 +50,12 @@ const CUNNING = {
     const spot = { x: target.x + Math.cos(next) * ring, y: target.y + Math.sin(next) * ring };
     if (gap(foe, spot) > 14) world.foeWalks(foe, angleTo(foe, spot), PACK.pace);
   },
+});
 
-  archer(world, foe, target, dt) {
+addFoe("archer", {
+  name: "Archer", worth: 1,
+  body: { r: 15, hp: 22, mass: 0.8, walkSpeed: 115, grip: 700, hit: 8, windup: 0.6, rest: 2.1, reach: 330, ranged: true },
+  think(world, foe, target, dt) {
     const away = gap(foe, target);
     if (foe.windupLeft > 0) {
       foe.windupLeft -= dt;
@@ -58,8 +72,13 @@ const CUNNING = {
     else if (away < BOWMAN.flees) world.foeWalks(foe, foe.facing + Math.PI, BOWMAN.pace);
     else if (away > BOWMAN.keeps) world.foeWalks(foe, foe.facing);
   },
+});
 
-  brute(world, foe, target, dt) {
+addFoe("brute", {
+  name: "Brute", worth: 3,
+  body: { r: 27, hp: 110, mass: 2.4, walkSpeed: 90, grip: 500, hit: 18, windup: 0.75, rest: 1.5, reach: 34 },
+  steady: (foe, impulse) => (impulse * foe.flung) / foe.mass < SLAM.flinch,
+  think(world, foe, target, dt) {
     if (foe.windupLeft > 0) {
       foe.windupLeft -= dt;
       if (foe.windupLeft > 0) return;
@@ -82,4 +101,4 @@ const CUNNING = {
     if (world.time > (foe.restsUntil ?? 0) && away < SLAM.reach * 0.6) foe.windupLeft = foe.windup;
     else if (away > 8) world.foeWalks(foe, foe.facing);
   },
-};
+});
