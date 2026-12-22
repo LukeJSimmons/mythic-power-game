@@ -295,7 +295,7 @@ function think(world, hero, skillName, habit = null) {
       memory.dashesAt = world.time + 1.5 + memory.random() * 3;
       dash = chooseDash(world, hero, [], { angle: angleTo(hero, target) + (memory.random() - 0.5), distance: gap(target, hero) });
     }
-  } else if (canDash && foes.length && memory.hits >= Math.max(plan.hits, plan.way === "away" ? 1 : 0) && gap(target, hero) < 300) {
+  } else if (canDash && foes.length && memory.hits >= Math.max(plan.hits, plan.way === "away" ? 1 : 0) && !(hits && plan.way === "away") && gap(target, hero) < 300) {
     const angle = angleTo(hero, target) + (plan.way === "away" ? Math.PI : 0);
     dash = chooseDash(world, hero, dangers, { angle, distance: gap(target, hero) });
     if (dash?.danger > 0.2 || (dash && target.isBoss && skill.sees > 2 && !isOpen(world, target) && gap(turned(hero, endOf(journeyOf(hero.power, dash.distance)), dash.angle), target) < target.r + 110)) dash = null;
