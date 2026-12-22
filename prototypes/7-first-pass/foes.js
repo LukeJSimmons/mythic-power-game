@@ -23,7 +23,8 @@ addFoe("hound", {
       world.hurt(target, PACK.hit * foe.scale, "shot");
       return;
     }
-    const pack = world.foes.filter((one) => one.kind === "hound" && !one.gone && !one.dummy);
+    foe.prey = target;
+    const pack = world.foes.filter((one) => one.kind === "hound" && !one.gone && !one.dummy && one.prey === target);
     const place = pack.indexOf(foe);
     if (foe.windupLeft > 0) {
       foe.windupLeft -= dt;

@@ -234,10 +234,15 @@ test("the choice comes after the courtyard, with three foes to try it on", () =>
   assert.ok(trip.canLeave);
 });
 
-test("the Ram loses a third when it goes over, then climbs back angrier with hounds", () => {
+test("the Ram loses a sixth when it goes over, whatever your level, then climbs back angrier with hounds", () => {
+  for (const earned of [0, 200]) {
+    const { trip, ram } = meetRam("weight-steal", { unbeatable: true, earned });
+    trip.dropIn(ram);
+    assert.ok(Math.abs(ram.hp / ram.maxHp - 5 / 6) < 0.01);
+  }
   const { trip, ram } = meetRam("weight-steal", { unbeatable: true });
   trip.dropIn(ram);
-  assert.ok(Math.abs(ram.hp / ram.maxHp - 2 / 3) < 0.01);
+  trip.dropIn(ram);
   wait(trip, 0.2);
   assert.ok(!trip.overPit(ram));
   assert.equal(trip.foes.filter(({ kind }) => kind === "hound").length, 2);
@@ -279,7 +284,7 @@ test("a dazed Ram always warns again before charging", () => {
 });
 
 test("a light Ram's own charge carries it over the edge", () => {
-  assert.ok(charge(["weight", -2]).ram.hp < KINDS.ram.hp * 0.7);
+  assert.ok(charge(["weight", -2]).ram.hp < KINDS.ram.hp * 0.9);
 });
 
 test("a pillar hurts the Ram and breaks, but a tiny Ram bounces off and leaves it standing", () => {
@@ -309,7 +314,7 @@ test("falling keeps what you earned, and winning gives extra", () => {
   assert.ok(lost.over);
   assert.equal(lost.earned, 45);
   const { trip, ram } = meetRam("weight-steal");
-  trip.hurt(ram, 9999, "crash");
+  trip.hurt(ram, ram.maxHp * 2, "crash");
   trip.bodies = trip.bodies.filter(({ gone }) => !gone);
   wait(trip, 1.5);
   assert.ok(trip.won);

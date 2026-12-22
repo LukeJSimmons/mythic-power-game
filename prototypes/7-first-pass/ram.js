@@ -2,7 +2,7 @@ const RAM = { speed: 560, brake: 1700, sees: 130, lasts: 1.7, pillar: 60, helper
 
 addFoe("ram", {
   name: "The Ram", worth: 12,
-  body: { r: 38, hp: 5200, mass: 5, walkSpeed: 60, grip: 900, hit: 32, windup: 1, rest: 1.5, reach: 0, isBoss: true },
+  body: { r: 38, hp: 14000, mass: 5, walkSpeed: 60, grip: 900, hit: 32, windup: 1, rest: 1.5, reach: 0, isBoss: true },
   arrives: bossStart,
 
   think(world, ram, target, dt) {
@@ -42,7 +42,7 @@ addFoe("ram", {
     Object.assign(ram, { x, y, vx: 0, vy: 0 });
     bossRests(world, ram, 2);
     world.set(ram, "stunned", 1);
-    wound(world, ram, 1 / 3, "pit");
+    wound(world, ram, 1 / 6, "pit");
   },
 });
 
