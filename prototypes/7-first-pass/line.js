@@ -14,7 +14,7 @@ class LocalLine {
     this.me = this.room.join("You");
   }
 
-  get world() { return this.room.seats.get(this.me).hero && this.room.world; }
+  get world() { return this.room.worldOf(this.room.seats.get(this.me)); }
 
   send(message) {
     this.room.hear(this.me, message);
@@ -66,7 +66,6 @@ class NetLine {
     if (message.type === "room") {
       this.me = message.me;
       if (this.mirror) this.mirror.seat = this.me;
-      if (!message.isOut) this.mirror = null;
     }
     this.heard(message);
   }

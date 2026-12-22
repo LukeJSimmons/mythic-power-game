@@ -25,7 +25,7 @@ function save(saved) {
 }
 
 const room = new Room({ saved: readSaves(), save });
-const sender = new Sender();
+const senders = new Map();
 const lines = new Set();
 const addresses = Object.values(os.networkInterfaces()).flat().filter(({ family, internal }) => family === "IPv4" && !internal).map(({ address }) => `http://${address}:${PORT}`);
 
@@ -50,7 +50,6 @@ server.on("upgrade", (request, socket) => {
       if (line.seat) return;
       line.seat = room.join(message.name);
       if (!line.seat) return line.send(JSON.stringify({ type: "full" }));
-      if (room.world && sender.world === room.world) line.send(JSON.stringify(sender.whole()));
     },
     left() {
       lines.delete(line);
@@ -63,6 +62,24 @@ server.on("upgrade", (request, socket) => {
   lines.add(line);
 });
 
+function tellWorlds() {
+  const news = new Map();
+  for (const line of lines) {
+    const world = room.worldOf(room.seats.get(line.seat));
+    if (!world || line.link.backlog > 400000) {
+      line.world = null;
+      continue;
+    }
+    if (!senders.has(world)) senders.set(world, new Sender());
+    const sender = senders.get(world);
+    if (!news.has(world)) news.set(world, { next: JSON.stringify(sender.next(world)), whole: null });
+    const fresh = news.get(world);
+    line.send(line.world === world ? fresh.next : (fresh.whole ??= JSON.stringify(sender.whole())));
+    line.world = world;
+  }
+  for (const world of senders.keys()) if (!news.has(world)) senders.delete(world);
+}
+
 let last = performance.now(), told = -1, sentAt = 0;
 setInterval(() => {
   const now = performance.now(), passed = Math.min(0.1, (now - last) / 1000);
@@ -73,18 +90,9 @@ setInterval(() => {
     const state = room.state();
     for (const line of lines) if (line.seat) line.send(JSON.stringify({ ...state, me: line.seat, addresses }));
   }
-  if (!room.world || now - sentAt < 1000 / SENDS - 4) return;
+  if (now - sentAt < 1000 / SENDS - 4) return;
   sentAt = now;
-  const isNew = sender.world !== room.world, news = JSON.stringify(sender.next(room.world));
-  const whole = isNew || [...lines].some(({ isBehind }) => isBehind) ? JSON.stringify(sender.whole()) : "";
-  for (const line of lines) {
-    if (!line.seat) continue;
-    if (line.link.backlog > 400000) line.isBehind = true;
-    else {
-      line.send(isNew || line.isBehind ? whole : news);
-      line.isBehind = false;
-    }
-  }
+  tellWorlds();
 }, 1000 / 60);
 
 server.on("error", (error) => {
