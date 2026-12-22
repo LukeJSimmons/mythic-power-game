@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mythic power forge</title>
+<meta name="claude:search" content="A single-player, top-down arena action game for comparing 24 mythic powers. Each power is a thing you own (storm rod, stone boulder, wind catch), a rule (returns or splits) and sometimes a reaction. Watch a looping demo, then fight waves of hounds, harpies and cyclopes with a swing and two powers. Mouse and keyboard or touch. Black and terracotta, like Greek pottery. Also an ability prototype or wave survival game.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Marcellus&display=swap">
+<style>
+:root{color-scheme:light dark;--clay:light-dark(#dc7a45,#1a110c);--glaze:light-dark(#1a110c,#f0a272);--bone:#fff1dc;--on-glaze:light-dark(#fff1dc,#1a110c);
+--stone:light-dark(#3d332d,#c3b4a7);--storm:light-dark(#4d3d00,#ffe64f);--wind:light-dark(#063f35,#5fdcbf)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--clay);color:var(--glaze);font:500 17px/1.4 "Alegreya Sans",Candara,sans-serif;overflow:hidden}
+h1,h2,p,ul,fieldset{margin:0;padding:0;border:0;list-style:none}
+h1,h2,legend{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.08}
+button{font:700 18px/1.1 "Alegreya Sans",Candara,sans-serif;color:inherit;cursor:pointer;min-height:48px;padding:0 22px;border:2px solid currentColor;border-radius:3px;background:none}
+:focus-visible{outline:3px solid var(--bone);outline-offset:2px}
+
+#sheet{position:fixed;inset:0;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#demo{width:100%;height:100%;display:block;position:sticky;top:0;max-height:100dvh;border-right:6px solid var(--glaze)}
+#choice{padding:clamp(18px,3.4vw,44px);display:grid;gap:clamp(14px,2.2vh,24px);align-content:center;max-width:720px}
+h1{font-size:19px}
+h2{font-size:clamp(34px,4.6vw,54px);margin-top:4px}
+#fallen{font-weight:700;margin-top:8px}
+#says li{padding:7px 12px 7px 14px;border-left:4px solid transparent;font-size:18px}
+#says .on{border-color:var(--thing);background:color-mix(in srgb,var(--glaze) 13%,transparent)}
+#says b{display:inline-block;width:8.4em}
+#says li{display:flex}#says b{flex:none}
+.notes{padding-left:18px}
+.notes b{font-weight:700}
+fieldset{display:grid;gap:8px}
+legend{font-size:20px;margin-bottom:8px}
+#thingId{grid-template-columns:repeat(3,minmax(0,1fr))}#ruleId{grid-template-columns:repeat(2,minmax(0,1fr))}#reactionId{grid-template-columns:repeat(4,minmax(0,1fr))}
+fieldset label{text-align:center}
+#ruleId label{grid-auto-flow:column;justify-content:center;align-items:center;gap:10px}
+fieldset label{position:relative;display:grid;justify-items:center;gap:2px;padding:9px 2px 7px;border:2px solid var(--glaze);border-radius:3px;cursor:pointer;font-weight:700;line-height:1.15}
+fieldset input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+fieldset label:hover{background:color-mix(in srgb,var(--glaze) 12%,transparent)}
+fieldset label:has(:checked){background:var(--glaze);color:var(--on-glaze)}
+fieldset label:has(:focus-visible){outline:3px solid var(--bone);outline-offset:2px}
+fieldset canvas{width:44px;height:36px}
+svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}.dot{fill:currentColor;stroke:none}
+kbd{font:inherit;font-weight:500;font-size:14px}
+.go{display:flex;flex-wrap:wrap;gap:12px;align-items:center;position:sticky;bottom:0;z-index:1;padding:10px 0;background:var(--clay)}
+#fight{background:var(--glaze);border-color:var(--glaze);color:var(--on-glaze);padding:0 38px}
+.options{display:flex;flex-wrap:wrap;gap:4px 22px}
+.options label{display:flex;gap:8px;align-items:center;min-height:36px;cursor:pointer}
+.options input{width:20px;height:20px;accent-color:var(--glaze);margin:0}
+.how{font-size:16px}
+.touch{display:none}
+
+#arena,#hud{visibility:hidden}
+.playing #arena,.playing #hud{visibility:visible}.playing #sheet{visibility:hidden}
+#arena{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:none;cursor:crosshair}
+#hud{position:fixed;inset:0;pointer-events:none;color:var(--bone);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#hud button{pointer-events:auto;background:#1a110c;border-color:var(--bone);touch-action:none}
+.top{position:absolute;inset:12px 12px auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#hud-name{font:400 20px/1 Marcellus,Georgia,serif}
+#score{margin-left:auto;padding:8px 12px;background:#1a110ce0;border-radius:3px;font-weight:700}
+#caption{position:absolute;top:72px;left:12px;width:min(500px,calc(100% - 24px));padding:10px 14px;background:#1a110ce8;border-radius:3px;font-size:16px;line-height:1.3;display:grid;gap:4px}
+#caption li{display:flex}#caption b{flex:none;width:7.6em}
+.bars{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(440px,calc(100% - 24px));display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;align-items:center;font-weight:700;line-height:1;text-shadow:0 0 4px #1a110c,0 0 4px #1a110c,0 0 2px #1a110c}
+.bar{height:16px;background:#1a110c;border:2px solid var(--bone);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--bone)}
+#cost-bar{background:linear-gradient(90deg,#ffc93f,#ff3b2a);background-size:300px}
+#meter.over{border-color:#ff3b2a}#meter.over i{background:#ff3b2a}
+.acts{position:absolute;right:14px;bottom:18px;display:flex;gap:10px;align-items:end}
+.acts button{display:grid;place-content:center;gap:3px;min-width:92px;height:62px;padding:0 10px}
+.acts small{font-weight:500;font-size:14px}
+.wordless :is(#hud-name,#score,.label){visibility:hidden}
+
+@media(pointer:coarse){
+  .touch{display:block}.mouse,kbd,.acts small{display:none}
+  .acts{gap:12px}.acts button{width:84px;min-width:0;height:84px;border-radius:50%;padding:0;font-size:17px}
+}
+@media(max-width:800px){
+  #sheet{grid-template-columns:minmax(0,1fr);grid-template-rows:min(34dvh,300px) auto}
+  #demo{height:min(34dvh,300px);z-index:1;border-right:0;border-bottom:5px solid var(--glaze)}
+  #choice{padding:16px 16px 92px;gap:16px;align-content:start}
+  h1{display:none}h2{font-size:32px;margin:0}
+  #says li{font-size:17px;padding:5px 8px 5px 10px}.notes{padding-left:14px}
+  fieldset{gap:5px;order:-1}#choice>div:first-child{order:-2}fieldset label{padding:6px 0;font-size:15px}
+  #reactionId{grid-template-columns:repeat(2,minmax(0,1fr))}#says b{width:7em}fieldset canvas{height:30px}svg{width:30px;height:30px}
+  .go{position:fixed;inset:auto 0 0;padding:10px 16px;background:var(--clay);border-top:3px solid var(--glaze);flex-wrap:nowrap;z-index:2}
+  .go button{flex:1;padding:0 8px}#tried{flex:none;font-size:15px}
+  .bars{bottom:auto;top:70px}#score{position:absolute;right:0;top:104px;padding:5px 10px;font-size:15px}#caption{top:158px}
+  .acts{left:14px;justify-content:flex-end}
+}
+@media(max-height:520px){
+  #score{position:static}.bars{bottom:12px;top:auto;left:12px;transform:none;width:min(260px,34%)}#caption{top:66px;font-size:15px}
+}
+</style>
+</head>
+<body>
+<canvas id="arena" tabindex="-1" aria-label="The arena. Move with W A S D or the arrow keys, and aim with the mouse."></canvas>
+<div id="hud" inert>
+  <div class="top">
+    <button id="hud-name" aria-label="Pause and change power"></button>
+    <button id="hud-roll">Roll</button>
+    <span id="score"></span>
+  </div>
+  <ul id="caption"></ul>
+  <div class="bars">
+    <span class="label">Health</span>
+    <div class="bar" role="img" aria-label="Your health"><i id="health"></i></div>
+    <span id="meter-name" class="label"></span>
+    <div id="meter" class="bar" role="meter" aria-labelledby="meter-name" aria-valuemin="0" aria-valuemax="100"><i id="cost-bar"></i></div>
+  </div>
+  <div class="acts">
+    <button data-button="swing">Swing<small>Click</small></button>
+    <button data-button="set">Set<small>Space</small></button>
+    <button data-button="rule">Rule<small>E</small></button>
+  </div>
+</div>
+
+<main id="sheet">
+  <canvas id="demo" role="img" aria-label="A looping demonstration of each part of this power"></canvas>
+  <div id="choice">
+    <div>
+      <h1>Mythic power forge</h1>
+      <h2 id="power-name"></h2>
+      <p id="fallen" hidden></p>
+    </div>
+    <ul id="says"></ul>
+    <div class="notes">
+      <p><b>Cost:</b> <span id="cost"></span></p>
+    </div>
+    <fieldset id="thingId" aria-label="Your thing"></fieldset>
+    <fieldset id="ruleId" aria-label="Its rule"></fieldset>
+    <fieldset id="reactionId" aria-label="Your reaction"></fieldset>
+    <div class="go">
+      <button id="fight">Fight</button>
+      <button id="roll">Roll a power</button>
+      <span id="tried"></span>
+    </div>
+    <div class="options">
+      <label><input type="checkbox" id="unbeatable">I can't fall</label>
+      <label><input type="checkbox" id="slow">Slow motion</label>
+      <label><input type="checkbox" id="hideWords">Hide words in the fight</label>
+    </div>
+    <p class="how mouse">Move with W A S D. Aim with the mouse: click to swing, Space to use your thing, E or right click for its rule. In the fight, 1 to 3 switch thing, 4 and 5 switch rule, 6 to 9 switch reaction, R rolls, Q slows time and Esc pauses.</p>
+    <p class="how touch">Drag anywhere to walk. Drag from a button to aim and let go to fire, or tap it to fire the way you're facing. Tap the power's name to pause and switch.</p>
+  </div>
+</main>
+<script src="random.js"></script>
+<script src="powers.js"></script>
+<script src="rules.js"></script>
+<script src="things.js"></script>
+<script src="world.js"></script>
+<script src="draw.js"></script>
+<script src="controls.js"></script>
+<script src="page.js"></script>
+</body>
+</html>
