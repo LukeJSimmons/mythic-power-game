@@ -40,8 +40,9 @@ test.before(async () => {
   game = start();
   await until(() => game.isUp || (game.stdout.once("data", () => { game.isUp = true; }), false), "the game starting");
 });
-test.after(() => {
+test.after(async () => {
   game.kill();
+  await once(game, "exit");
   fs.rmSync(folder, { recursive: true, force: true });
 });
 

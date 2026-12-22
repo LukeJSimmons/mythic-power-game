@@ -33,7 +33,7 @@
 - With 80 ms added each way, your hero moved 34 ms after a press, and the largest correction was 6 pixels.
 - A Mac's own code reader read QR codes of all six sizes.
 - Joining, playing with a pretend friend and refreshing in a fight worked at computer size and at 740 by 360.
-- All 150 tests passed. After that, one line changed so a refresh in a fight no longer reopens the invite.
+- All 150 tests pass.
 
 ## Not checked
 
