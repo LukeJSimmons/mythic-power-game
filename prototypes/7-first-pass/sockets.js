@@ -41,12 +41,13 @@ function accept(request, socket, { heard, left }) {
     while (isOpen && waiting.length >= 2) {
       const isLast = Boolean(waiting[0] & 0x80), code = waiting[0] & 15, isMasked = Boolean(waiting[1] & 0x80);
       let size = waiting[1] & 127, at = 2;
+      if (size === 127) return close();
       if (size === 126) {
         if (waiting.length < 4) return;
         size = waiting.readUInt16BE(2);
         at = 4;
       }
-      if (size === 127 || size > MOST || !isMasked) return close();
+      if (size > MOST || !isMasked) return close();
       if (waiting.length < at + 4 + size) return;
       const mask = waiting.subarray(at, at + 4), data = Buffer.from(waiting.subarray(at + 4, at + 4 + size));
       for (let i = 0; i < size; i++) data[i] ^= mask[i % 4];
