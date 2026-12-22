@@ -203,7 +203,7 @@ function steer(world, hero, memory, skill, { goal, want, dangers, foes }) {
     const soon = at(0.35);
     let danger = 0;
     for (const one of dangers) danger += depthIn(one, at(clamp(one.soon + (one.speed ? gap(one, hero) / one.speed : 0), 0.12, 1.1)), hero.r) * (one.soon < 0.5 ? 1 : 0.7);
-    let score = -Math.abs(gap(soon, goal) - want) / 60 - danger * 6;
+    let score = -Math.abs(gap(at(clamp(Math.abs(gap(hero, goal) - want) / (speed || 1), 0.03, 0.35)), goal) - want) / 60 - danger * 6;
     for (const one of dangers) if (one.speed) score -= clamp(1 - gap(soon, one) / 240, 0, 1) * 3;
     if (look !== null) {
       for (const [away, cost] of [[25, 9], [50, 6], [85, 2]]) {
@@ -295,7 +295,7 @@ function think(world, hero, skillName, habit = null) {
       memory.dashesAt = world.time + 1.5 + memory.random() * 3;
       dash = chooseDash(world, hero, [], { angle: angleTo(hero, target) + (memory.random() - 0.5), distance: gap(target, hero) });
     }
-  } else if (canDash && foes.length && memory.hits >= plan.hits && gap(target, hero) < 300) {
+  } else if (canDash && foes.length && memory.hits >= Math.max(plan.hits, plan.way === "away" ? 1 : 0) && gap(target, hero) < 300) {
     const angle = angleTo(hero, target) + (plan.way === "away" ? Math.PI : 0);
     dash = chooseDash(world, hero, dangers, { angle, distance: gap(target, hero) });
     if (dash?.danger > 0.2 || (dash && target.isBoss && skill.sees > 2 && !isOpen(world, target) && gap(turned(hero, endOf(journeyOf(hero.power, dash.distance)), dash.angle), target) < target.r + 110)) dash = null;

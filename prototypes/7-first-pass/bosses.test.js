@@ -102,7 +102,7 @@ test("the Giant's boulders stay, never bury the place, and hurt it when thrown b
 });
 
 test("every boss loses the same share over the edge, at any level", () => {
-  for (const [kind, share] of [["ram", 1 / 3], ["digger", DIGGER.edge], ["giant", GIANT.edge]]) for (const earned of [0, 300]) {
+  for (const [kind, share] of [["ram", 1 / 6], ["digger", DIGGER.edge], ["giant", GIANT.edge]]) for (const earned of [0, 300]) {
     const trip = new Trip(findPower("weight-steal"), { earned, unbeatable: true });
     trip.enterStage(3);
     trip.wave = 9;

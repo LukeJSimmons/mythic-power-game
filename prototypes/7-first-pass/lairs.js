@@ -22,6 +22,14 @@ function meetBoss(kind, id, { players = 1, seed = 3, earned = 200, ...options } 
   return { trip, boss: trip.foes[0] };
 }
 
+function safeWay(world, body, angle) {
+  const clear = (turn) => [30, 60, 90].every((away) => {
+    const at = { x: body.x + Math.cos(angle + turn) * away, y: body.y + Math.sin(angle + turn) * away };
+    return !world.overPit(at) && !world.place.posts.some((post) => gap(at, post) < post.r + body.r - 2);
+  });
+  return angle + ([0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.2, -2.2, Math.PI].find(clear) ?? 0);
+}
+
 function wary(trip, hero, { lures = false } = {}) {
   const input = playBot(trip, hero, true);
   const warned = trip.bodies.filter(({ turned }) => !turned).flatMap((body) => body.warns ?? []);
