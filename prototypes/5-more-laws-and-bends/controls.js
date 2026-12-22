@@ -2,6 +2,7 @@ const MOVES = {
   KeyW: "up", ArrowUp: "up", KeyS: "down", ArrowDown: "down", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right",
 };
 const ACTION_KEYS = { Space: "dash", KeyE: "hit" };
+const LEFT = 0, RIGHT = 2;
 
 class Controls {
   constructor(canvas, buttons) {
@@ -12,7 +13,7 @@ class Controls {
     canvas.addEventListener("mousedown", (event) => this.mouseDown(event));
     canvas.addEventListener("pointerdown", (event) => this.down(event));
     canvas.addEventListener("pointermove", (event) => this.move(event));
-    addEventListener("mouseup", () => this.held.delete("hit"));
+    addEventListener("mouseup", (event) => { if (event.button === LEFT) this.held.delete("hit"); });
     for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, (event) => this.up(event));
     for (const button of buttons) {
       button.addEventListener("pointerdown", (event) => {
@@ -32,6 +33,8 @@ class Controls {
 
   mouseDown(event) {
     this.mouse = { x: event.offsetX, y: event.offsetY };
+    if (event.button === RIGHT) this.pressed.add("dash");
+    if (event.button !== LEFT) return;
     this.held.add("hit");
     this.pressed.add("hit");
   }

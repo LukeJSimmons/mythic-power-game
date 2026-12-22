@@ -1,4 +1,4 @@
-const KEYS = { move: "Move with W A S D.", hit: "click", dash: "press Space" };
+const KEYS = { move: "Move with W A S D.", hit: "click", dash: "right click or press Space" };
 const TOUCH = { move: "Drag anywhere to move.", hit: "press Hit", dash: "press Dash" };
 const STAGE = { x: 800, y: 520 };
 
