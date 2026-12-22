@@ -7,7 +7,7 @@ const LAWS = {
       body.mass *= 1.6 ** level;
       body.gravity *= 1 + Math.max(0, level) * 0.8;
       body.walk *= 1 - Math.max(0, level) * 0.13;
-      if (level <= -0.5) body.lift += 100;
+      if (level <= -0.5) body.lift += Math.min(100, -level * 59);
     },
   },
   size: {
@@ -61,4 +61,4 @@ const LAWS = {
   },
 };
 
-const LIMIT = 2;
+const LIMIT = 2, NEW_LIMIT = 1;

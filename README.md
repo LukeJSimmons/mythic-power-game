@@ -1,6 +1,6 @@
 # Mythic power game
 
-A mythic, top-down co-op action game for desktop and mobile, where every player's powers should feel unique. Still at the idea stage. The fourth prototype, laws and bends, is the direction Luke loves. The fifth expands it.
+A mythic, top-down co-op action game for desktop and mobile, where every player's powers should feel unique. Still at the idea stage. The fourth prototype, laws and bends, is the direction Luke loves. The fifth expands it. The sixth puts it in a real trip, with cliffs, a boss and a power that grows.
 
 Start here:
 
@@ -13,7 +13,8 @@ Start here:
 | `prototypes/2-element-and-behaviour` | An element and a behaviour, three buttons | Powers felt the same |
 | `prototypes/3-things-and-rules` | A thing, a rule and sometimes a reaction | Good, but too much handwork to grow |
 | `prototypes/4-laws-and-bends` | A law of the world, and how you bend it | "Fantastic". Frozen: don't change it, so later versions can be compared with it |
-| `prototypes/5-more-laws-and-bends` | 4 plus three laws (pull, bounce, solidity), three bends (store, place, spread), four hit shapes, four reactions and five movements | "Another great pass", but some powers had no real way to attack. Solidity, bounce, speed and store since fixed. With the fixes and reactions: "This is looking great", but too chaotic to see how a power works, so it now opens in calm training grounds (not yet tried by Luke or his friends) |
+| `prototypes/5-more-laws-and-bends` | 4 plus three laws (pull, bounce, solidity), three bends (store, place, spread), four hit shapes, four reactions, five movements, two choices for each bend and a slider from new to grown | "Another great pass", but some powers had no real way to attack. Solidity, bounce, speed and store since fixed. With the fixes and reactions: "This is looking great", but too chaotic to see how a power works, so it now opens in calm training grounds (not yet tried by Luke or his friends) |
+| `prototypes/6-cliff-fort` | 5 plus a trip: three cliff fights, a boss called the Ram, and a power that grows through six big levels | First pass was too easy and its levels went unnoticed. Second pass not yet played by Luke |
 
 To play one, open its `index.html` in a browser. To test one, run its `./test.sh` (needs Node). Prototype 3's `DESIGN.md` explains it in detail. In prototype 2, `DESIGN.md` also has notes written after it was built.
 

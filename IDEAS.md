@@ -31,6 +31,14 @@ Decided by Luke:
 - Every law must be at least partly visible.
 - The view is tilted from above, with height, so things can float and slam.
 - Players must not start alike and grow apart, because two people could then make the same choices and end up the same.
+- New players begin with all five parts, but weak. Growth pushes their law further and adds forks, which are choices that change how a part plays.
+- Version 5 has the first forks, two for each bend: Hoard or Deliver (Steal), Leash or Puppets (Bind), Snap or Undertow (Tide), Patience or Overflow (Store), Shadow or Traps (Place), Jump across or Host (Spread). Luke approved them but has not played them yet.
+- The forks and growth slider are paused until there is a game loop and real levelling to earn them in.
+- The loop: players share a town and go on short trips from it, then come home stronger. What brings them back is their power growing.
+- Growth happens during fights, so players see it. Every foe that falls fills the same amount for everyone on the trip. Choices and reading wait until the fight ends.
+- A failed trip keeps whatever growth was earned. Finishing gives a good extra helping.
+- Each level costs exponentially more than the last, so friends at different levels can play together and the newer one catches up.
+- Open: pushing the law further makes a power look bolder but barely stronger. In scripted fights a grown player fells 7 to 15% more foes than a new one, and no more with solidity.
 - Bends need the most discussion and are expected to change. Nine powers was a start.
 
 Changed after Luke first played it: there is one attack, and every hit bends the law. A separate plain swing made the power look broken, because "what I hit" didn't include swings. Luke loved the merge.
@@ -56,6 +64,25 @@ Still open: whether bends differ enough within one law, how a power grows, how r
 - Noita's spells change one shared shot, not each other: https://noita.wiki.gg/wiki/Expert_Guide:_Draw
 - A million unique things don't matter if nobody can tell them apart (Kate Compton): https://gamedeveloper.com/design/practical-procedural-generation-for-everyone-
 - Bots can search for options that play differently, not just the strongest: https://ar5iv.labs.arxiv.org/html/1904.10656
+
+### The cliff fort trip (version 6)
+
+Built on 22 December 2026. Luke's verdict on the first pass: far too easy, and levelling up went unnoticed. The second pass, not yet played by Luke, changes both.
+
+**Levels.** Ten small levels became six big ones. Each improves one part of the power: shape, dash, law, bend, then reaction. Every part carries its own upgrade, so new parts need no extra work elsewhere. Every level also makes you 30% stronger. A power with no reaction hits twice as fast instead.
+
+**The moment.** Time slows, a blast throws nearby foes back, and one line says what you can now do.
+
+**Foes.** Hounds circle and lunge from behind. Archers back away and lead their shots. Brutes slam the ground, which staggers you, and a plain hit doesn't stop them. Waves no longer heal you. A foe you've met never gets tougher.
+
+Checked with two computer players over 180 trips each:
+
+- One that never dodges wins 112. One that dodges wins 154. In the first pass, the one that never dodges won 168.
+- A hound takes about four hits on the path and two by the courtyard.
+- Speed steal with a rush often dashes off the cliff, and the computer lost all five of its trips.
+- Hitting a ghostly foe used to keep it a ghost for ever, so it could never be hurt. A ghost must now turn solid before it can go ghostly again.
+
+Still open: what growth means after level 6.
 
 ## Earlier ideas
 

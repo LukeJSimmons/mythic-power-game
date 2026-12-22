@@ -1,3 +1,4 @@
+const SWELL_REACH = 25;
 const POSTS = [330, 1070].flatMap((x) => [0, 1, 2, 3, 4].map((i) => ({ x, y: 420 + i * 50, r: 12 })));
 const ARENA = {
   width: 1400, height: 1000,
@@ -35,9 +36,9 @@ const nearestTo = (origin, bodies) =>
   bodies.reduce((best, body) => (!best || gap(origin, body) < gap(origin, best) ? body : best), null);
 
 class World {
-  constructor(power, { random = Math.random, waves = true, unbeatable = false, practice = false, training = false, ally = null } = {}) {
-    Object.assign(this, { random, waves: waves && !practice && !training, practice: practice ? [] : null, spots: PRACTICE, training, actedAt: 0, lesson: null, lessonDone: false, unbeatable, time: 0, wave: 0, felled: 0, nextWaveAt: 0.8, over: false, jolt: 0, reactions: 0, reacting: false, later: [], bodies: [], marks: [] });
-    this.seen = { moved: 0, hits: 0, most: 0, dashes: 0 };
+  constructor(power, { random = Math.random, waves = true, unbeatable = false, practice = false, training = false, ally = null, grown = 1 } = {}) {
+    Object.assign(this, { random, grown, waves: waves && !practice && !training, practice: practice ? [] : null, spots: PRACTICE, training, actedAt: 0, lesson: null, lessonDone: false, unbeatable, time: 0, wave: 0, felled: 0, nextWaveAt: 0.8, over: false, jolt: 0, reactions: 0, reacting: false, later: [], bodies: [], marks: [] });
+    this.seen = { moved: 0, hits: 0, most: 0, dashes: 0, fork: false };
     this.stats = { fall: 0, crash: 0, crush: 0, swell: 0, merge: 0, shock: 0, hit: 0, react: 0, tie: 0, pit: 0, shot: 0, taken: 0 };
     this.hero = this.addHero(power, 700, 560);
     this.setAlly(ally);
@@ -75,16 +76,23 @@ class World {
     }
   }
 
+  grow(grown) {
+    this.grown = grown;
+    for (const hero of this.heroes) hero.limit = this.limitNow;
+  }
+
+  get limitNow() { return NEW_LIMIT + (LIMIT - NEW_LIMIT) * this.grown; }
+
   setPower(hero, power) {
     for (const body of this.bodies) for (const law of Object.keys(body.dials)) this.restore(body, law);
-    Object.assign(hero, { power, law: power.lawId, bend: power.bend, dashing: false, reeled: null, leaping: null, stolen: [], ties: [], marked: new Map(), landing: [], circles: [], carriers: new Map() });
+    Object.assign(hero, { power, limit: this.limitNow, law: power.lawId, bend: power.bend, dashing: false, reeled: null, leaping: null, stolen: [], ties: [], marked: new Map(), landing: [], circles: [], carriers: new Map() });
     this.later = this.later.filter((due) => due.hero !== hero);
     hero.bend.start(hero);
   }
 
   setLesson(lesson, allyPower) {
     const { hero } = this;
-    Object.assign(this, { lesson, lessonDone: false, spots: lesson.spots, practice: [], bodies: [hero], ally: null, marks: [], later: [], reactions: 0, seen: { moved: 0, hits: 0, most: 0, dashes: 0 } });
+    Object.assign(this, { lesson, lessonDone: false, spots: lesson.spots, practice: [], bodies: [hero], ally: null, marks: [], later: [], reactions: 0, seen: { moved: 0, hits: 0, most: 0, dashes: 0, fork: false } });
     for (const cause of Object.keys(this.stats)) this.stats[cause] = 0;
     Object.assign(hero, { ...lesson.start, z: 0, vx: 0, vy: 0, vz: 0, facing: 0, dashing: false, dials: {}, timers: {}, ready: {}, queued: {}, hp: hero.maxHp });
     this.setPower(hero, hero.power);
@@ -121,7 +129,7 @@ class World {
   tiedTo(body) {
     const tied = new Set();
     for (const hero of this.heroes) {
-      const group = [hero, ...hero.ties.map((tie) => tie.body)];
+      const group = [...(hero.bend.apart ? [] : [hero]), ...hero.ties.map((tie) => tie.body)];
       if (group.includes(body)) for (const other of group) if (other !== body) tied.add(other);
     }
     return tied;
@@ -159,7 +167,10 @@ class World {
     this.set(body, "hurt", 0.13);
     if (harm >= 2) this.mark({ type: "number", x: body.x, y: body.y, z: body.z + body.r * 2, text: Math.round(harm), cause, foe: body.isFoe, life: this.training ? 1.4 : 0.7 });
     if (this.training && body.isFoe && !body.weak) body.hp = Math.max(1, body.hp);
-    if (body.kind === "hero") this.announceEvent("hurt", body);
+    if (body.kind === "hero") {
+      if (harm >= 2) body.bend.hurt?.(this, body);
+      this.announceEvent("hurt", body);
+    }
     if (body.hp > 0) return;
     if (body === this.hero) this.over = true;
     else if (body.kind === "hero") Object.assign(body, { down: true, hp: 0, upAt: this.time + 5 });
@@ -441,11 +452,12 @@ class World {
       for (let j = i + 1; j < solid.length; j++) {
         const a = solid[i], b = solid[j];
         const overlap = a.r + b.r - gap(a, b);
-        if (overlap <= 0 || Math.abs(a.z - b.z) > 40) continue;
-        this.crash(a, b);
-        this.crush(a, b);
+        if (overlap <= -SWELL_REACH || Math.abs(a.z - b.z) > 40) continue;
         this.swell(a, b);
         this.swell(b, a);
+        if (overlap <= 0) continue;
+        this.crash(a, b);
+        this.crush(a, b);
         const angle = gap(a, b) > 0.01 ? angleTo(a, b) : i;
         const share = b.mass / (a.mass + b.mass);
         a.x -= Math.cos(angle) * overlap * share * 0.6;
@@ -505,6 +517,7 @@ class World {
 
   swell(body, other) {
     if (body.swelling < 0.4 || this.has(other, "swollen")) return;
+    if (other.kind === "hero" && gap(body, other) > body.r + other.r) return;
     this.set(other, "swollen", 0.5);
     this.push(other, angleTo(body, other), 420);
     if (other.kind !== "hero") this.hurt(other, 7 * body.scale, "swell");

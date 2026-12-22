@@ -7,13 +7,14 @@ let power = findPower(location.hash.slice(1)) ?? findPower("weight-steal");
 let world, camera, mode = "training", lessons = [], step = 0, greet = true, paused = true, allyChosen = false, last = 0, spare = 0;
 
 function restart() {
-  world = new World(power, { ally: mode === "training" ? null : allyPower(), unbeatable: isSafe(), practice: mode === "practice", training: mode === "training" });
+  world = new World(power, { grown: grown(), ally: mode === "training" ? null : allyPower(), unbeatable: isSafe(), practice: mode === "practice", training: mode === "training" });
   if (mode === "training") teach(0);
   else bringAlly();
   controls.release();
   render();
 }
 
+const grown = () => Number(find("grown").value) / 100;
 const isSafe = () => mode !== "waves" || find("unbeatable").checked;
 
 function chooseMode(next) {
@@ -67,11 +68,12 @@ function choose(next) {
 }
 
 function change(part) {
-  const { lawId, bendId, shapeId, reactionId, movementId } = { ...power, ...part };
-  choose(findPower([lawId, bendId, shapeId, reactionId, movementId].join("-")));
+  const { lawId, bendId, shapeId, reactionId, movementId, forkId } = { ...power, ...part };
+  choose(findPower([lawId, bendId, shapeId, reactionId, movementId, forkId].filter(Boolean).join("-")));
 }
 const chooseLaw = (lawId) => change({ lawId });
-const chooseBend = (bendId) => change({ bendId });
+const chooseBend = (bendId) => change({ bendId, forkId: bendId === power.bendId ? power.forkId : "" });
+const chooseFork = (forkId) => change({ forkId });
 const chooseShape = (shapeId) => change({ shapeId });
 const chooseReaction = (reactionId) => change({ reactionId });
 const chooseMovement = (movementId) => change({ movementId });
@@ -97,6 +99,11 @@ function render() {
   find("says-reaction").textContent = power.text.reaction;
   find("reacts").hidden = !power.reaction.when;
   find("reacts").firstElementChild.textContent = power.reaction.name;
+  find("says-fork").textContent = power.text.fork;
+  find("says-choice").hidden = !power.fork;
+  for (const button of document.querySelectorAll("#forks button")) button.remove();
+  addButtons("forks", { "": { name: "None" }, ...BENDS[power.bendId].forks }, chooseFork);
+  for (const button of document.querySelectorAll("#forks button")) button.setAttribute("aria-pressed", button.value === power.forkId);
   find("says-harm").textContent = power.text.harm;
   find("says-tip").textContent = power.text.tip;
   for (const button of document.querySelectorAll("#laws button, #bends button, #shapes button, #reactions button, #movements button, #modes button"))
@@ -158,6 +165,8 @@ find("ally").value = "weight-tide-cone-none-rush";
 find("ally").addEventListener("change", () => { toggleAlly(true); canvas.focus(); });
 find("ally-on").addEventListener("change", (event) => toggleAlly(event.target.checked));
 find("unbeatable").addEventListener("change", (event) => { world.unbeatable = isSafe(); });
+find("grown").addEventListener("input", () => world.grow(grown()));
+find("grown").addEventListener("change", () => canvas.focus());
 find("back").addEventListener("click", () => move(-1));
 find("next").addEventListener("click", () => move(1));
 find("reset").addEventListener("click", () => move(0));
@@ -179,6 +188,7 @@ addEventListener("keydown", (event) => {
     if (event.repeat) return;
     move({ Enter: 1, Backspace: -1, KeyQ: 0 }[event.code]);
   } else if (event.code === "KeyT") chooseReaction(after(REACTIONS, power.reactionId));
+  else if (event.code === "KeyB") chooseFork(["", ...forksOf(power.bendId)][(forksOf(power.bendId).indexOf(power.forkId) + 2) % (forksOf(power.bendId).length + 1)]);
   else if (event.code === "KeyG") chooseMovement(after(MOVEMENTS, power.movementId));
   else if (event.code === "KeyR") roll();
   else if (event.code === "KeyP") setPaused(!paused);

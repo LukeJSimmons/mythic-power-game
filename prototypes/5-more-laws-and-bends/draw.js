@@ -25,7 +25,13 @@ function drawWorld(ctx, world, width, height) {
   for (const mark of world.marks) if (["pulse", "area", "dust"].includes(mark.type)) drawMark(ctx, mark, world.time);
   for (const body of world.bodies) oval(ctx, body.x, body.y, body.r * (1 - Math.min(0.4, body.z / 400)), "#0008");
   for (const body of world.bodies) if (body.z > 12) line(ctx, "#fff4", 1.5, [body.x, body.y * TILT], [body.x, topOf(body)], [3, 5]);
-  for (const one of world.heroes) for (const { body } of one.ties) line(ctx, "#79d7ff", 3, [one.x, middle(one)], [body.x, middle(body)]);
+  for (const one of world.heroes) {
+    let from = one.bend.apart ? null : one;
+    for (const { body } of one.ties) {
+      if (from) line(ctx, "#79d7ff", 3, [from.x, middle(from)], [body.x, middle(body)]);
+      if (one.bend.apart) from = body;
+    }
+  }
   const standing = [...world.bodies, ...ARENA.posts.map((post) => ({ ...post, post: true }))].sort((a, b) => a.y - b.y);
   for (const body of standing) body.post ? drawPost(ctx, body) : drawBody(ctx, body, world);
   for (const mark of world.marks) {
@@ -147,6 +153,7 @@ function drawField(ctx, { x, y, r, pull, scale }, time) {
 }
 
 function drawMarks(ctx, body, count) {
+  if (count > 4) return label(ctx, `${count} marks`, body.x, topOf(body) + 6, TONES.power, 17);
   for (let i = 0; i < count; i++) {
     ctx.beginPath();
     ctx.arc(body.x + (i - (count - 1) / 2) * 17, topOf(body) + 10, 4 + count * 1.5, 0, Math.PI * 2);
