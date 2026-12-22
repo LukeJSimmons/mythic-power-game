@@ -86,7 +86,7 @@ Still open: what growth means after level 6.
 
 ### The first pass for friends (version 7)
 
-Built on 22 December 2026 by six groups at once. Not yet played by Luke, and he hasn't approved any of its additions. `prototypes/7-first-pass/KEEP-OR-CUT.md` lists them all.
+Built on 22 December 2026 by six groups at once. Luke has tried it briefly ("crazy how much we could add in such a short time") and will play more. He hasn't approved any of its additions yet. `prototypes/7-first-pass/KEEP-OR-CUT.md` lists them all, and `DECISIONS.md` beside it has the decisions, balance and findings.
 
 Growth after level 6 is tried here as choices: each later trip won offers one of two, and the choice stays with the player even with a new power.
 

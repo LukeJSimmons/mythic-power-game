@@ -36,6 +36,9 @@ All are saved in `prototypes/`.
 10. **Changing you and your foes equally looks like nothing.** Bind size and bind speed felt empty until ties also shared pushes and swelling bodies shoved their neighbours.
 11. **Every law needs its own way to hurt.** Some version 5 powers felt like they couldn't attack: ghosts can't be hurt, limp foes were never thrown, slow foes just stood there. The fixes went into the laws' physics, so every bend gained at once.
 12. **Join the groups early.** Six groups each passed their own tests, but groups of players won every trip and one message length dropped players from the game. Both showed only once everything was joined and played through the real server.
+13. **Parts that don't know each other can be built by separate groups at once.** Four new laws, four bends, four shapes, four reactions and three movements joined new foes, bosses and places with no code for any pairing. The clashes were in shared files and names, not in the rules.
+14. **When a computer player gets stuck, suspect it first.** Every trip that never ended was its fault, not the game's.
+15. **More foes don't make a fair fight for groups.** Foes' health, the harm they do and the harm bosses take from falls had to grow with the group too.
 
 ## The test for the next idea
 
