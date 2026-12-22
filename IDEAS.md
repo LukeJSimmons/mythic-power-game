@@ -86,11 +86,35 @@ Still open: what growth means after level 6.
 
 ### The first pass for friends (version 7)
 
-Built on 22 December 2026 by six groups at once. Luke has tried it briefly ("crazy how much we could add in such a short time") and will play more. He hasn't approved any of its additions yet. `prototypes/7-first-pass/KEEP-OR-CUT.md` lists them all, and `DECISIONS.md` beside it has the decisions, balance and findings.
+Built on 22 December 2026 by six groups at once. Luke has tried it briefly ("crazy how much we could add in such a short time") and will play more. He has since toured most of it: `prototypes/7-first-pass/KEEP-OR-CUT.md` has his verdicts, `FEEDBACK.md` his words, and `DECISIONS.md` beside it has the decisions, balance and findings.
 
 Growth after level 6 is tried here as choices: each later trip won offers one of two, and the choice stays with the player even with a new power.
 
 Measured with computer players on their first trip: one that dodges fairly well wins about half alone on the fort and less on the pass. Groups of four and six win 40 to 83%, from only four to six trips each.
+
+## For the next fresh start
+
+From Luke's tour of version 7 on 22 December 2026. These are notes to remember, not changes to version 7, which stays as it is. The trips, foes, bosses, sound, controls and playing with friends weren't covered.
+
+Luke's direction:
+
+- Laws and bends make by far the biggest difference to how a power plays.
+- Sticking to your power is a key point of the game. No rerolls or swaps: a new power means a new profile.
+- No two players ever share an exact power.
+- A skill tree with points replaces the paired choices after level 6. It is the only way to customize a character, so it lets very similar powers grow apart, and lets players optimize for a playstyle their power unlocks. Each skill has a fixed base, but how it works and what its text says follow the player's own power. Points can be moved.
+- Consider simpler graphics: "AI does much better with simpler graphics with clearly defined rules rather than more realistic or even cartoony graphics like this."
+
+Verdicts on parts:
+
+- Stood out: Loudness changed how he played the most, Halo changed where he stood the most, and Distance and Stride are the most unique bends.
+- Kept: the four new laws, the four new shapes, Dodge, Crowd, Dive, Whirl, and Landing, though it's dull.
+- Dropped: Stillness, because Crowd already does its job. Also the well, and by the same rule the "New random power" button.
+- Orbit, simplified: the stone always stays with you, gives foes what it is instead of the opposite, and passes through scenery.
+- Contrast, clearer: each new hit clears the last, so there is one high foe and its crowd.
+- Ricochet, truer to physics: more skill to master. Claude suggests leaving at the angle you struck, bouncing off walls, with a slight nudge towards a foe almost in line.
+- The elder, or whoever offers growth, should say something before there is anything to offer.
+
+Claude's suggestions, not decided: a point at every level instead of automatic growth, tree branches as ways of fighting, scarce points, and only skills that play differently for different powers. Check a new power against others without its fork, or two players can get the same one, as can happen in version 7.
 
 ## Earlier ideas
 

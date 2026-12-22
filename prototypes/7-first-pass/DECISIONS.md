@@ -65,6 +65,4 @@ A real phone, a second device on the Wi-Fi, a controller, the sound by ear, the 
 
 ## Next
 
-1. Luke plays with friends and marks `KEEP-OR-CUT.md`.
-2. Cut what he drops. Then decide whether `version-7` goes into `main`.
-3. Balance again from what real players do.
+Luke decided on 22 December 2026 not to change version 7 further. His verdicts and feedback, in `KEEP-OR-CUT.md` and `FEEDBACK.md`, are for the next fresh start. Whether `version-7` goes into `main` is still his to decide.
