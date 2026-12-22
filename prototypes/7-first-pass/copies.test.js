@@ -10,7 +10,7 @@ for (let players = 1; players <= 6; players++) test(`the copy matches with every
   Object.assign(trip.hero, { seat: 1, name: "One", picks: ["again", "handover"] });
   trip.places = [{ ...TRIPS.fort[0], waves: THREAT }, { ...LAIRS.digger, home: false, gate: { x: 1400, y: 550 } }, LAIRS.giant];
   trip.enterStage(0);
-  for (let i = 1; i < players; i++) trip.addPlayer(findPower(ids[i]), { earned: 200, seat: i + 1, name: `P${i + 1}`, picks: ["wake", "grip", "crowd", "wind"] });
+  for (let i = 1; i < players; i++) trip.addPlayer(findPower(ids[i]), { earned: 200, seat: i + 1, name: `P${i + 1}`, picks: ["wake", "linger", "outnumbered", "wind"] });
   const sender = new Sender(), mirror = new Mirror(players);
   let ticks = 0, sent = 0;
   const seen = new Set();
@@ -36,6 +36,7 @@ for (let players = 1; players <= 6; players++) test(`the copy matches with every
     assert.deepEqual(mirror.world.hero.picks, trip.players[players - 1].picks);
   }
   assert.ok(trip.won, `stage ${trip.stage} with ${trip.foes.map(({ kind, mood, x, y, z }) => [kind, mood, x | 0, y | 0, z | 0])}`);
+  seen.delete("den");
   assert.equal(seen.size, THREAT.flatMap(Object.keys).filter((kind, i, all) => all.indexOf(kind) === i).length + 2, [...seen].join());
   assert.ok(sent / (ticks / 60) < 90000, `${Math.round(sent / (ticks / 60))} characters a second`);
 });

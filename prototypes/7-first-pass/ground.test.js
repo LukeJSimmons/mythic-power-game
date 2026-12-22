@@ -204,8 +204,6 @@ test("meeting the goal early still pays for the waves that never came", () => {
   assert.equal(trip.earned, 3 * WORTH.hound + 2 * WORTH.brute);
 });
 
-test("a foe or boss that isn't built yet is skipped or stood in for", () => {
-  const trip = tripIn();
-  assert.deepEqual(trip.waveNow({ nobody: 3, hound: 2 }), [["hound", 2]]);
-  assert.equal(trip.waveNow({ giant: 1 }).length, 1);
+test("every foe and boss a place sends is built", () => {
+  for (const { waves } of Object.values(TRIPS).flat()) for (const kind of waves.flatMap(Object.keys)) assert.ok(FOES[kind] && KINDS[kind], kind);
 });
