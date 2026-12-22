@@ -67,7 +67,7 @@ const MOVEMENTS = {
       if (hero.ghost) return;
       for (const body of world.bodies) {
         const isAhead = Math.abs(turnBetween(hero.facing, angleTo(hero, body))) < 1.2;
-        if (["hero", "shot"].includes(body.kind) || body.ghost || !isAhead || Math.abs(body.z - hero.z) > 40 || gap(hero, body) > hero.r + body.r) continue;
+        if (["hero", "shot"].includes(body.kind) || body.keeper || body.ghost || !isAhead || Math.abs(body.z - hero.z) > 40 || gap(hero, body) > hero.r + body.r) continue;
         if (!world.has(body, "carried")) world.jolt = Math.max(world.jolt, 6);
         world.set(body, "carried", 0.2);
         const carried = CHARGE_SPEED * Math.min(1, body.flung) * Math.min(1, Math.sqrt(hero.mass / body.mass)) * (hero.pace / body.pace);
@@ -84,7 +84,7 @@ const MOVEMENTS = {
     caught(world, hero, angle, distance) {
       const away = clamp(distance, 60, REEL_REACH);
       const spot = { x: clamp(hero.x + Math.cos(angle) * away, hero.r, world.place.width - hero.r), y: clamp(hero.y + Math.sin(angle) * away, hero.r, world.place.height - hero.r), z: 0, r: 0, isGround: true };
-      const near = world.bodies.filter((body) => !["hero", "shot"].includes(body.kind) && !body.gone && gap(body, spot) < body.r + REEL_CATCH);
+      const near = world.bodies.filter((body) => !["hero", "shot"].includes(body.kind) && !body.keeper && !body.gone && gap(body, spot) < body.r + REEL_CATCH);
       return nearestTo(spot, near) ?? spot;
     },
     go(world, hero, angle, distance) {
@@ -126,7 +126,7 @@ const MOVEMENTS = {
       world.mark({ type: "area", points: [-0.9, -0.45, 0, 0.45, 0.9].map((turn) => ahead(hero, angle + turn, reach)).concat({ x: hero.x, y: hero.y }), tone: "power", life: 0.25 });
       for (const body of world.bodies) {
         const inFront = gap(hero, body) < reach + body.r && Math.abs(turnBetween(angle, angleTo(hero, body))) < 0.95;
-        if (["hero", "shot"].includes(body.kind) || body.ghost || hero.ghost || !inFront || Math.abs(body.z - hero.z) > 50) continue;
+        if (["hero", "shot"].includes(body.kind) || body.keeper || body.ghost || hero.ghost || !inFront || Math.abs(body.z - hero.z) > 50) continue;
         world.push(body, angleTo(hero, body), 460 * Math.sqrt(hero.mass) * Math.max(1, hero.pace));
         world.hurt(body, 5 * Math.sqrt(hero.mass), "hit");
       }
@@ -156,18 +156,20 @@ const MOVEMENTS = {
     },
     ends(world, hero) {
       if (!hero.buried) return;
-      hero.buried = false;
-      Object.assign(hero, { vx: 0, vy: 0, vz: 200 });
+      Object.assign(hero, { buried: false, ghost: false, vx: 0, vy: 0, vz: 200 });
       world.climbOut(hero);
       const reach = DIVE_BURST * Math.sqrt(Math.max(1, hero.scale));
+      let burst = false;
       world.mark({ type: "pulse", x: hero.x, y: hero.y, r: reach, tone: "shock" });
       world.jolt = Math.max(world.jolt, 6);
       for (const body of world.bodies) {
-        if (["hero", "shot"].includes(body.kind) || body.keeper === hero || body.ghost || Math.abs(body.z - hero.z) > 60 || gap(hero, body) > reach + body.r) continue;
-        world.push(body, angleTo(hero, body), 190 * Math.sqrt(hero.mass));
+        if (["hero", "shot"].includes(body.kind) || body.keeper || body.ghost || Math.abs(body.z - hero.z) > 60 || gap(hero, body) > reach + body.r) continue;
+        world.push(body, angleTo(hero, body), 240 * Math.sqrt(hero.mass));
+        burst = true;
         body.vz = Math.max(body.vz, clamp(400 * Math.sqrt(hero.mass / body.mass) * body.flung, 0, 620));
         world.hurt(body, 5 * Math.sqrt(hero.mass), "hit");
       }
+      if (burst) world.announceEvent("crashed", hero);
     },
     shows(world, hero, angle, distance) {
       const away = clamp(distance, 70, DIVE_REACH), { x, y } = hero.dashing && hero.buried ? hero.divesTo : ahead(hero, angle, away);
@@ -181,7 +183,7 @@ const MOVEMENTS = {
     reach: (hero) => WHIRL_REACH * Math.max(1, Math.sqrt(hero.scale)),
     caught(world, hero) {
       if (hero.ghost) return [];
-      return world.bodies.filter((body) => !["hero", "shot"].includes(body.kind) && body.keeper !== hero && !body.gone && !body.ghost && Math.abs(body.z - hero.z) < 60 && gap(hero, body) < this.reach(hero) + body.r);
+      return world.bodies.filter((body) => !["hero", "shot"].includes(body.kind) && !body.keeper && !body.gone && Math.abs(body.z - hero.z) < 60 && gap(hero, body) < this.reach(hero) + body.r);
     },
     go(world, hero, angle) {
       world.set(hero, "dash", 0.6);

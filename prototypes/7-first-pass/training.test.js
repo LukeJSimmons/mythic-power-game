@@ -22,8 +22,9 @@ function beginner(world, frame) {
   const striker = lesson.spots.some(([, , , extra]) => extra?.shootsAt) && world.foes.find((foe) => foe.shootsAt);
   if (striker?.kind === "archer") return still;
   if (striker) {
-    const away = angleTo(striker, hero), isNear = gap(hero, striker) < 130, flees = striker.windupLeft > 0 && striker.windupLeft < 0.4;
-    return flees ? { ...still, x: Math.cos(away), y: Math.sin(away), dash: true, aim: away } : isNear ? still : { ...still, x: -Math.cos(away), y: -Math.sin(away) };
+    const sidestep = Math.floor(frame / 330) % 2 ? Math.PI / 2 : 0;
+    const away = angleTo(striker, hero) + sidestep, isNear = gap(hero, striker) < 130, flees = striker.windupLeft > 0 && striker.windupLeft < 0.4;
+    return flees ? { ...still, x: Math.cos(away), y: Math.sin(away) } : isNear ? still : { ...still, x: -Math.cos(away - sidestep), y: -Math.sin(away - sidestep) };
   }
   if (lesson.todo.startsWith("Walk in")) {
     const middle = { x: lesson.spots.reduce((sum, [, x]) => sum + x, 0) / lesson.spots.length, y: lesson.spots.reduce((sum, [, , y]) => sum + y, 0) / lesson.spots.length };
@@ -38,7 +39,8 @@ function beginner(world, frame) {
     }
     return { ...still, aim: angleTo(hero, middle), distance: gap(hero, middle), hit: at(frame, 0.3) };
   }
-  const foe = nearestTo(hero, world.foes);
+  const triesAnotherFoe = Math.floor(frame / 330) % 3 === 2;
+  const nearest = nearestTo(hero, world.foes), foe = (triesAnotherFoe && nearestTo(hero, world.foes.filter((other) => other !== nearest))) || nearest;
   if (!foe) return still;
   const aim = angleTo(hero, foe), distance = gap(hero, foe);
   if (lesson.title.startsWith("Your dash") || lesson.todo.startsWith("Dash at")) return { ...still, aim, distance, dash: at(frame, 0.5, 3) };

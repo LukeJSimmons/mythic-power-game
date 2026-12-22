@@ -131,7 +131,7 @@ class World {
     const isShared = this.players.length > 1;
     for (const body of this.bodies) if (!isShared || body === hero || body.by === hero) for (const law of Object.keys(body.dials)) this.restore(body, law);
     this.bodies = this.bodies.filter((body) => body.keeper !== hero);
-    Object.assign(hero, { buried: false, power, limit: this.limitOf(hero), law: power.lawId, bend: power.bend, dashing: false, reeled: null, leaping: null, stolen: [], ties: [], marked: new Map(), landing: [], circles: [], carriers: new Map() });
+    Object.assign(hero, { buried: false, ghost: hero.ghost && !hero.buried, power, limit: this.limitOf(hero), law: power.lawId, bend: power.bend, dashing: false, reeled: null, leaping: null, stolen: [], ties: [], marked: new Map(), landing: [], circles: [], carriers: new Map() });
     this.later = this.later.filter((due) => due.hero !== hero);
     hero.bend.start(hero);
   }
@@ -305,7 +305,7 @@ class World {
   strike({ hero, area, angle, z = hero.z, reacting = false, struck = new Set(), again = false }) {
     if (again) struck.clear();
     const { center, origin } = area;
-    const bodies = this.bodies.filter((body) => body !== hero && body.keeper !== hero && !body.gone && !struck.has(body) && covers(area, body));
+    const bodies = this.bodies.filter((body) => body !== hero && !body.keeper && !body.gone && !struck.has(body) && covers(area, body));
     for (const body of bodies) struck.add(body);
     this.reacting = reacting;
     const foes = [...struck].filter(({ isFoe }) => isFoe).length;
@@ -483,14 +483,13 @@ class World {
 
   cut(sharp, other) {
     if (sharp.edge <= CHANGED || this.has(other, "cut") || (sharp.kind === "hero" && other.kind === "hero")) return;
-    if (other.kind === "hero" && other === sharp.keeper) return;
     this.set(other, "cut", EDGE.wait);
     const passing = Math.hypot(sharp.vx * sharp.pace - other.vx * other.pace, sharp.vy * sharp.pace - other.vy * other.pace);
     this.hurt(other, (EDGE.cut + 4 * sharp.edge + Math.min(10, passing * 0.015)) * (other.kind === "hero" ? 0.35 : 1), "cut");
   }
 
   stick(a, b) {
-    if (Math.max(a.sticky, b.sticky) <= CHANGED || (a.kind === "hero" && b.kind === "hero") || a.keeper === b || b.keeper === a || this.has(a, "torn") || this.has(b, "torn")) return;
+    if (Math.max(a.sticky, b.sticky) <= CHANGED || (a.kind === "hero" && b.kind === "hero") || this.has(a, "torn") || this.has(b, "torn")) return;
     this.bonds.set(`${a.id}:${b.id}`, [a, b]);
   }
 
@@ -546,7 +545,7 @@ class World {
       let x = 0, y = 0;
       for (const source of sources) {
         const away = gap(source, body), reach = FIELD.reach * Math.sqrt(source.scale);
-        if (source === body || away > reach || away < 2) continue;
+        if (source === body || source.keeper === body || away > reach || away < 2) continue;
         const force = FIELD.strength * source.pull * (1 - away / reach) ** 0.5;
         x += ((source.x - body.x) / away) * force;
         y += ((source.y - body.y) / away) * force;
@@ -617,7 +616,7 @@ class World {
       const r = this.shockReach(force);
       this.mark({ type: "pulse", x: body.x, y: body.y, r, tone: "shock" });
       for (const foe of this.foes) if (foe !== body && !foe.ghost && foe.z < (body.leaping ? 130 : 30) && gap(foe, body) < r + foe.r) {
-        this.push(foe, angleTo(body, foe), 160);
+        this.push(foe, angleTo(body, foe), 220);
         this.hurt(foe, Math.min(45, (force - 250) * 0.055) * (foe.z < 30 ? 1 : 0.6), "shock");
       }
       if (body.dashing) this.announceEvent("crashed", body);
@@ -726,6 +725,7 @@ class World {
     for (let i = 0; i < solid.length; i++)
       for (let j = i + 1; j < solid.length; j++) {
         const a = solid[i], b = solid[j];
+        if ((a.keeper && b.kind === "hero") || (b.keeper && a.kind === "hero") || (a.keeper && a.keeper === b.keeper)) continue;
         const overlap = a.r + b.r - gap(a, b);
         if (overlap <= -SWELL_REACH || Math.abs(a.z - b.z) > 40) continue;
         this.swell(a, b);
@@ -735,7 +735,7 @@ class World {
           this.cut(b, a);
           this.stick(a, b);
         }
-        if (overlap <= 0 || a.keeper === b || b.keeper === a) continue;
+        if (overlap <= 0) continue;
         if (Math.min(a.tall, b.tall) < -CHANGED) {
           this.tread(a, b);
           this.tread(b, a);
@@ -755,7 +755,7 @@ class World {
   solidify(body, solid) {
     body.turnedSolid = false;
     if (body.z <= 0 && this.overPit(body)) return this.dropIn(body);
-    const near = [...this.place.posts, ...solid].filter((other) => other !== body
+    const near = [...this.place.posts, ...solid].filter((other) => other !== body && !(body.keeper && other.kind === "hero")
       && Math.abs((other.z ?? 0) - body.z) < 40 && gap(body, other) < BURST.reach * Math.sqrt(body.scale) + other.r);
     this.mark({ type: "pulse", x: body.x, y: body.y, r: BURST.reach * Math.sqrt(body.scale), tone: "crash" });
     if (body.kind !== "hero") this.hurt(body, BURST.damage, "merge");
@@ -812,7 +812,7 @@ class World {
 
   rest(foe, dt) {
     foe.wish = { x: 0, y: 0 };
-    const stirred = foe.z > 1 || this.has(foe, "pushed") || this.has(foe, "swept") || Object.values(foe.dials).some(({ target, level }) => target || Math.abs(level) > 0.05);
+    const stirred = foe.z > 1 || this.has(foe, "pushed") || (this.has(foe, "swept") && !foe.shootsAt) || Object.values(foe.dials).some(({ target, level }) => target || Math.abs(level) > 0.05);
     if (stirred) Object.assign(foe, { calmAt: this.time + 1.5, windupLeft: 0 });
     if (this.time < (foe.calmAt ?? 0)) return;
     const away = gap(foe, foe.home);

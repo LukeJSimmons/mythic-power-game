@@ -70,7 +70,7 @@ const SHAPES = {
     name: "Loop", text: "My hits fly out along one side and come back along the other, in one long loop.", mastered: "Your loop is far bigger, and flies round twice",
     lesson: { todo: "Aim between them, and hit all three with one loop.", start: { x: 220, y: 780 }, spots: [["hound", 330, 730], ["hound", 330, 830], ["hound", 470, 780]] },
     area(from, angle, distance, scale, mastered) {
-      const size = scale * (mastered ? 1.4 : 1), long = 130 * size, wide = 65 * size, r = 46 * size, many = 10;
+      const size = scale * (mastered ? 1.4 : 1), long = 130 * size, wide = 60 * size, r = 50 * size, many = 10;
       const at = (turn, extra = 0) => ahead(from, angle, long + Math.cos(turn) * (long + extra), Math.sin(turn) * (wide + extra));
       const steps = Array.from({ length: many * (mastered ? 2 : 1) }, (_, i) => {
         const spot = at(Math.PI + (i * Math.PI * 2) / many);

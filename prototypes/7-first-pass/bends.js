@@ -409,7 +409,7 @@ const BENDS = {
     tip: ({ high }) => `Pick one foe in a crowd to turn ${high}. Then dash to swap them.`,
     start(hero) { Object.assign(hero, { chosen: [], isTurned: false }); },
     choose(world, hero, one, { x, y } = one) {
-      const mastered = world.mastered("bend"), many = world.bodies.filter((body) => body !== one && body.keeper !== hero && !["hero", "shot"].includes(body.kind) && !body.gone && gap(body, { x, y }) < (mastered ? 270 : 170));
+      const mastered = world.mastered("bend"), many = world.bodies.filter((body) => body !== one && !body.keeper && !["hero", "shot"].includes(body.kind) && !body.gone && gap(body, { x, y }) < (mastered ? 270 : 170));
       hero.isTurned = false;
       hero.chosen = [one, ...many].map((body, i) => ({ body, side: i ? -1 : 1, until: world.time + (mastered ? 7 : 3.5) }));
       this.show(world, hero);
@@ -484,6 +484,7 @@ const BENDS = {
       hero.stones = hero.stones.filter((stone) => world.bodies.includes(stone));
       while (hero.stones.length < many) hero.stones.push(world.add("stone", hero.x, hero.y, { keeper: hero, z: 12 }));
       if (hero.around?.until < world.time) hero.around = null;
+      if (world.isAsleep) hero.turn = hero.facing + Math.PI;
       if (world.isAsleep) return hero.stones.forEach((stone) => Object.assign(stone, { x: hero.x, y: hero.y, vx: 0, vy: 0 }));
       hero.turn += (dt * 3.8 * hero.stones[0].pace) % (Math.PI * 2);
       hero.stones.forEach((stone, i) => {
@@ -547,7 +548,8 @@ const BENDS = {
     },
     dashed(world, hero) { hero.run = hero.limit; },
     step(world, hero, dt) {
-      hero.run = clamp(hero.run + this.climbs(hero) * hero.limit * dt * (world.mastered("bend") ? 2.4 : 1.2), -hero.limit, hero.limit);
+      if (world.isAsleep && !hero.wish?.x && !hero.wish?.y) hero.run = 0;
+      else hero.run = clamp(hero.run + this.climbs(hero) * hero.limit * dt * (world.mastered("bend") ? 2.4 : 1.2), -hero.limit, hero.limit);
       world.change(hero, hero.law, hero.run, 0.5);
     },
     forks: {
