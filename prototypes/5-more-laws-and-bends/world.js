@@ -35,12 +35,13 @@ const nearestTo = (origin, bodies) =>
   bodies.reduce((best, body) => (!best || gap(origin, body) < gap(origin, best) ? body : best), null);
 
 class World {
-  constructor(power, { random = Math.random, waves = true, unbeatable = false, practice = false, ally = null } = {}) {
-    Object.assign(this, { random, waves: waves && !practice, practice: practice ? [] : null, unbeatable, time: 0, wave: 0, felled: 0, nextWaveAt: 0.8, over: false, jolt: 0, reactions: 0, reacting: false, later: [], bodies: [], marks: [] });
+  constructor(power, { random = Math.random, waves = true, unbeatable = false, practice = false, training = false, ally = null } = {}) {
+    Object.assign(this, { random, waves: waves && !practice && !training, practice: practice ? [] : null, spots: PRACTICE, training, lesson: null, lessonDone: false, unbeatable, time: 0, wave: 0, felled: 0, nextWaveAt: 0.8, over: false, jolt: 0, reactions: 0, reacting: false, later: [], bodies: [], marks: [] });
+    this.seen = { moved: 0, hits: 0, most: 0, dashes: 0 };
     this.stats = { fall: 0, crash: 0, crush: 0, swell: 0, merge: 0, shock: 0, hit: 0, react: 0, tie: 0, pit: 0, shot: 0, taken: 0 };
     this.hero = this.addHero(power, 700, 560);
     this.setAlly(ally);
-    for (const [x, y] of ARENA.rocks) this.add("rock", x, y, { home: { x, y } });
+    if (!training) for (const [x, y] of ARENA.rocks) this.add("rock", x, y, { home: { x, y } });
   }
 
   get heroes() { return this.bodies.filter(({ kind }) => kind === "hero"); }
@@ -68,7 +69,10 @@ class World {
       this.bodies = this.bodies.filter((body) => !body.gone);
       this.ally = null;
     } else if (this.ally) this.setPower(this.ally, power);
-    else this.ally = this.addHero(power, this.hero.x + 60, this.hero.y + 30);
+    else {
+      const { x, y } = this.lesson?.ally ?? { x: this.hero.x + 60, y: this.hero.y + 30 };
+      this.ally = this.addHero(power, x, y);
+    }
   }
 
   setPower(hero, power) {
@@ -76,6 +80,16 @@ class World {
     Object.assign(hero, { power, law: power.lawId, bend: power.bend, stolen: [], ties: [], marked: new Map(), landing: [], circles: [], carriers: new Map() });
     this.later = this.later.filter((due) => due.hero !== hero);
     hero.bend.start(hero);
+  }
+
+  setLesson(lesson, allyPower) {
+    const { hero } = this;
+    Object.assign(this, { lesson, lessonDone: false, spots: lesson.spots, practice: [], bodies: [hero], ally: null, marks: [], later: [], reactions: 0, seen: { moved: 0, hits: 0, most: 0, dashes: 0 } });
+    for (const cause of Object.keys(this.stats)) this.stats[cause] = 0;
+    Object.assign(hero, { ...lesson.start, z: 0, vx: 0, vy: 0, vz: 0, facing: 0, dashing: false, dials: {}, timers: {}, ready: {}, queued: {}, hp: hero.maxHp });
+    this.setPower(hero, hero.power);
+    if (lesson.ally && allyPower) this.setAlly(allyPower);
+    this.stepPractice();
   }
 
   has(body, timer) { return (body.timers[timer] ?? -1) > this.time; }
@@ -96,7 +110,7 @@ class World {
     const { low, high } = LAWS[law];
     const word = target < -0.6 ? low : target > 0.6 ? high : null;
     const dial = body.dials[law];
-    if (word && word !== dial.word) this.mark({ type: "word", body, text: word, high: word === high, life: 1 });
+    if (word && word !== dial.word && !this.training) this.mark({ type: "word", body, text: word, high: word === high, life: 1 });
     dial.word = word;
   }
 
@@ -143,7 +157,8 @@ class World {
     if (body === this.hero) this.stats.taken += harm;
     if (!(this.unbeatable && body.kind === "hero")) body.hp -= harm;
     this.set(body, "hurt", 0.13);
-    if (harm >= 2) this.mark({ type: "number", x: body.x, y: body.y, z: body.z + body.r * 2, text: Math.round(harm), cause, foe: body.isFoe, life: 0.7 });
+    if (harm >= 2) this.mark({ type: "number", x: body.x, y: body.y, z: body.z + body.r * 2, text: Math.round(harm), cause, foe: body.isFoe, life: this.training ? 1.4 : 0.7 });
+    if (this.training && body.isFoe && !body.weak) body.hp = Math.max(1, body.hp);
     if (body.kind === "hero") this.announceEvent("hurt", body);
     if (body.hp > 0) return;
     if (body === this.hero) this.over = true;
@@ -188,6 +203,8 @@ class World {
     const { center, origin } = area;
     const bodies = this.bodies.filter((body) => body !== hero && !body.gone && covers(area, body));
     this.reacting = reacting;
+    const foes = bodies.filter(({ isFoe }) => isFoe).length;
+    if (hero === this.hero && !reacting && foes) Object.assign(this.seen, { hits: this.seen.hits + 1, most: Math.max(this.seen.most, foes) });
     this.mark({ type: "area", points: area.points, tone: reacting ? "react" : bodies.length ? "power" : "miss", life: reacting ? 0.4 : 0.25 });
     for (const body of bodies) {
       if (["hero", "shot"].includes(body.kind) || body.ghost || hero.ghost || (origin !== center && Math.abs(body.z - z) > 50)) continue;
@@ -216,12 +233,13 @@ class World {
     }
   }
 
-  idles(foe) { return foe.dummy && !(this.practice && this.heroes.some(({ power }) => power.reaction.provoked)); }
+  idles(foe) { return foe.dummy && !(!this.training && this.practice && this.heroes.some(({ power }) => power.reaction.provoked)); }
 
   dash(hero, angle) {
     Object.assign(hero, { vx: Math.cos(angle) * DASH, vy: Math.sin(angle) * DASH, vz: Math.max(hero.vz, 230), dashing: true, facing: angle });
     this.set(hero, "dash", 0.24);
     for (const body of this.tiedTo(hero)) this.push(body, angle, DASH * 0.8 * body.mass, true);
+    if (hero === this.hero && this.seen.hits) this.seen.dashes++;
     hero.bend.dashed?.(this, hero);
   }
 
@@ -230,7 +248,8 @@ class World {
     this.time += dt;
     this.jolt *= Math.exp(-9 * dt);
     this.command(this.hero, input);
-    if (this.ally && !this.ally.down) this.command(this.ally, playBot(this, this.ally));
+    if (input.x || input.y) this.seen.moved += dt;
+    if (this.ally && !this.ally.down && !this.training) this.command(this.ally, playBot(this, this.ally));
     if (this.ally?.down && this.time > this.ally.upAt) Object.assign(this.ally, { down: false, hp: 60 });
     for (const hero of this.heroes) hero.bend.step?.(this, hero, dt);
     for (const due of this.later) if (due.at <= this.time && due.power === due.hero.power) this.strike(due);
@@ -249,16 +268,18 @@ class World {
     this.marks = this.marks.filter((mark) => this.time - mark.born < mark.life);
     if (this.waves) this.stepWaves();
     else if (this.practice) this.stepPractice();
+    if (this.lesson?.done(this)) this.lessonDone = true;
   }
 
   stepPractice() {
-    for (const [i, spot] of PRACTICE.entries()) {
+    for (const [i, spot] of this.spots.entries()) {
       const slot = (this.practice[i] ??= { foe: null, at: 0 });
       if (slot.foe && !slot.foe.gone) continue;
       if (slot.foe) Object.assign(slot, { foe: null, at: this.time + 2 });
       if (this.time < slot.at) continue;
-      const [kind, x, y] = spot;
-      slot.foe = this.add(kind, x, y, { dummy: true, home: { x, y }, facing: Math.PI });
+      const [kind, x, y, extra] = spot;
+      const health = this.training ? { hp: extra?.weak ? 1 : 100, maxHp: extra?.weak ? 1 : 100 } : {};
+      slot.foe = this.add(kind, x, y, { dummy: true, home: { x, y }, facing: Math.PI, ...health, ...extra });
     }
   }
 
@@ -471,7 +492,26 @@ class World {
     if (other.kind !== "hero") this.hurt(other, 7 * body.scale, "swell");
   }
 
+  rest(foe, dt) {
+    foe.wish = { x: 0, y: 0 };
+    const stirred = foe.z > 1 || this.has(foe, "pushed") || this.has(foe, "swept") || Object.values(foe.dials).some(({ target, level }) => target || Math.abs(level) > 0.05);
+    if (stirred) Object.assign(foe, { calmAt: this.time + 1.5, windupLeft: 0 });
+    if (this.time < (foe.calmAt ?? 0)) return;
+    const away = gap(foe, foe.home);
+    const isStuck = this.time > (foe.calmAt ?? 0) + 4;
+    if (away > 5 && !isStuck) return this.foeWalks(foe, angleTo(foe, foe.home));
+    Object.assign(foe, { ...foe.home, vx: 0, vy: 0, hp: foe.maxHp, facing: Math.PI });
+    const target = foe.shootsAt?.(this);
+    if (!target || gap(foe, target) > 300) return Object.assign(foe, { windupLeft: 0 });
+    foe.facing = angleTo(foe, target);
+    if (foe.windupLeft > 0) {
+      foe.windupLeft -= dt;
+      if (foe.windupLeft <= 0) this.foeStrikes(foe, target);
+    } else if (this.time > (foe.restsUntil ?? 0)) foe.windupLeft = 0.9;
+  }
+
   think(foe, dt) {
+    if (this.training) return this.rest(foe, dt);
     const target = nearestTo(foe, this.heroes.filter((hero) => !hero.down)) ?? this.hero;
     const away = gap(foe, target) - target.r - foe.r;
     foe.wish = { x: 0, y: 0 };

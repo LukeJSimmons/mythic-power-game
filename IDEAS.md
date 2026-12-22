@@ -32,6 +32,10 @@ Decided by Luke:
 
 Changed after Luke first played it: there is one attack, and every hit bends the law. A separate plain swing made the power look broken, because "what I hit" didn't include swings. Luke loved the merge.
 
+**Training grounds** come before growth, so friends can pick the game up and understand their power without help. Each law, bend, shape and reaction brings its own small setup, so the grounds rearrange themselves for any power. Foes stand still until touched, only weak ones can fall, and the last step is an open range that resets itself.
+
+Next: how a power grows, including skill trees.
+
 Still open: whether bends differ enough within one law, how a power grows, how reactions fit, and whether time and speed feel different.
 
 ### Rejected on the way

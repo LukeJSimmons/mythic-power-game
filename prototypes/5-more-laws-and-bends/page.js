@@ -4,14 +4,40 @@ const canvas = find("arena");
 const controls = new Controls(canvas, document.querySelectorAll("[data-action]"));
 
 let power = findPower(location.hash.slice(1)) ?? findPower("weight-steal");
-let world, camera, paused = true, allyChosen = false, last = 0, spare = 0;
+let world, camera, mode = "training", lessons = [], step = 0, greet = true, paused = true, allyChosen = false, last = 0, spare = 0;
 
 function restart() {
-  const practice = find("practice").checked;
-  world = new World(power, { ally: allyPower(), unbeatable: find("unbeatable").checked || practice, practice });
-  bringAlly();
+  world = new World(power, { ally: mode === "training" ? null : allyPower(), unbeatable: isSafe(), practice: mode === "practice", training: mode === "training" });
+  if (mode === "training") teach(0);
+  else bringAlly();
   controls.release();
   render();
+}
+
+const isSafe = () => mode !== "waves" || find("unbeatable").checked;
+
+function chooseMode(next) {
+  mode = next;
+  restart();
+}
+
+function teach(index) {
+  lessons = lessonsFor(power, { greet, keys: matchMedia("(pointer:coarse)").matches ? TOUCH : KEYS });
+  step = clamp(index, 0, lessons.length - 1);
+  const lesson = lessons[step];
+  const alone = lesson.range && allyChosen && !find("ally-on").checked;
+  world.setLesson(lesson, alone ? null : findPower("weight-steal"));
+  find("lesson-title").textContent = `${step + 1} of ${lessons.length}. ${lesson.title}`;
+  find("lesson-todo").textContent = lesson.todo;
+  find("lesson-why").textContent = lesson.why;
+  find("back").disabled = step === 0;
+  find("next").textContent = lesson.range ? "New random power" : "Next";
+}
+
+function move(by) {
+  if (by > 0 && lessons[step].range) roll();
+  else teach(step + by);
+  canvas.focus();
 }
 
 const allyPower = () => (find("ally-on").checked ? findPower(find("ally").value) : null);
@@ -19,7 +45,8 @@ const allyPower = () => (find("ally-on").checked ? findPower(find("ally").value)
 function toggleAlly(on) {
   allyChosen = true;
   find("ally-on").checked = on;
-  world.setAlly(allyPower());
+  if (mode === "training") teach(step);
+  else world.setAlly(allyPower());
 }
 
 function bringAlly() {
@@ -32,7 +59,9 @@ function choose(next) {
   power = next;
   history.replaceState(null, "", `#${power.id}`);
   world.setPower(world.hero, power);
-  bringAlly();
+  greet = false;
+  if (mode === "training") teach(0);
+  else bringAlly();
   render();
   canvas.focus();
 }
@@ -50,6 +79,7 @@ const roll = () => choose(pick(allPowers().filter(({ id }) => id !== power.id), 
 function setPaused(next) {
   paused = next;
   find("panel").classList.toggle("small", !paused);
+  document.body.classList.toggle("playing", !paused);
   find("shrink").textContent = paused ? "Play" : "Change";
   controls.release();
   if (!paused) canvas.focus();
@@ -57,6 +87,7 @@ function setPaused(next) {
 
 function render() {
   find("name").textContent = power.name;
+  document.body.classList.toggle("training", mode === "training");
   find("says-hit").textContent = power.text.hit;
   find("says-dash").textContent = power.text.dash;
   find("says-shape").textContent = power.text.shape;
@@ -65,8 +96,8 @@ function render() {
   find("reacts").firstElementChild.textContent = power.reaction.name;
   find("says-harm").textContent = power.text.harm;
   find("says-tip").textContent = power.text.tip;
-  for (const button of document.querySelectorAll("#laws button, #bends button, #shapes button, #reactions button"))
-    button.setAttribute("aria-pressed", [power.lawId, power.bendId, power.shapeId, power.reactionId].includes(button.value));
+  for (const button of document.querySelectorAll("#laws button, #bends button, #shapes button, #reactions button, #modes button"))
+    button.setAttribute("aria-pressed", [power.lawId, power.bendId, power.shapeId, power.reactionId, mode].includes(button.value));
 }
 
 function addButtons(row, parts, choosePart) {
@@ -87,13 +118,14 @@ function paint() {
   ctx.setTransform(density, 0, 0, density, 0, 0);
   camera = drawWorld(ctx, world, width, height);
   find("health").firstElementChild.style.width = `${Math.max(0, world.hero.hp)}%`;
-  find("score").textContent = paused ? "Paused" : world.practice ? `Practice, ${world.felled} felled` : `Wave ${world.wave}, ${world.felled} felled`;
+  find("score").textContent = paused ? "Paused" : mode === "training" ? "Training" : world.practice ? `Practice, ${world.felled} felled` : `Wave ${world.wave}, ${world.felled} felled`;
   for (const button of document.querySelectorAll("[data-action]")) {
     const { action } = button.dataset;
     const wait = clamp(((world.hero.ready[action] ?? 0) - world.time) / world.waitFor(world.hero, action), 0, 1);
     button.style.setProperty("--wait", `${wait * 100}%`);
   }
   find("reacts").style.setProperty("--wait", `${clamp(((world.hero.ready.reaction ?? 0) - world.time) / REACTION.wait, 0, 1) * 100}%`);
+  find("lesson").classList.toggle("done", world.lessonDone);
   find("over").hidden = !world.over;
   if (world.over) find("over-text").textContent = `You fell in wave ${world.wave}, after felling ${world.felled}.`;
 }
@@ -116,12 +148,15 @@ addButtons("laws", LAWS, chooseLaw);
 addButtons("bends", BENDS, chooseBend);
 addButtons("shapes", SHAPES, chooseShape);
 addButtons("reactions", REACTIONS, chooseReaction);
+addButtons("modes", { training: { name: "Training" }, practice: { name: "Practice" }, waves: { name: "Real fight" } }, chooseMode);
 find("ally").append(...allPowers({ reactions: ["none"] }).map(({ id, name }) => new Option(name, id)));
 find("ally").value = "weight-tide-cone-none";
 find("ally").addEventListener("change", () => { toggleAlly(true); canvas.focus(); });
 find("ally-on").addEventListener("change", (event) => toggleAlly(event.target.checked));
-find("unbeatable").addEventListener("change", (event) => { world.unbeatable = event.target.checked || find("practice").checked; });
-find("practice").addEventListener("change", restart);
+find("unbeatable").addEventListener("change", (event) => { world.unbeatable = isSafe(); });
+find("back").addEventListener("click", () => move(-1));
+find("next").addEventListener("click", () => move(1));
+find("reset").addEventListener("click", () => move(0));
 find("roll").addEventListener("click", roll);
 for (const id of ["restart", "again"]) find(id).addEventListener("click", () => { restart(); setPaused(false); });
 find("shrink").addEventListener("click", () => setPaused(!paused));
@@ -135,7 +170,11 @@ addEventListener("keydown", (event) => {
   else if (bend) chooseBend(bend);
   else if (shape) chooseShape(shape);
   else if (event.code === "KeyF") toggleAlly(!find("ally-on").checked);
-  else if (event.code === "KeyT") {
+  else if (mode === "training" && ["Enter", "Backspace", "KeyQ"].includes(event.code)) {
+    event.preventDefault();
+    if (event.repeat) return;
+    move({ Enter: 1, Backspace: -1, KeyQ: 0 }[event.code]);
+  } else if (event.code === "KeyT") {
     const ids = Object.keys(REACTIONS);
     chooseReaction(ids[(ids.indexOf(power.reactionId) + 1) % ids.length]);
   } else if (event.code === "KeyR") roll();
@@ -143,4 +182,5 @@ addEventListener("keydown", (event) => {
   else if (controls.key(event)) event.preventDefault();
 });
 restart();
+setPaused(false);
 requestAnimationFrame((now) => { last = now; frame(now); });

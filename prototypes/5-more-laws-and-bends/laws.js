@@ -2,6 +2,7 @@ const LAWS = {
   weight: {
     name: "Weight", noun: "weight", low: "light", high: "heavy",
     harm: "Falls. Heavy landings shake everything nearby.",
+    causes: ["fall", "shock"], spots: [["hound", 890, 480], ["hound", 890, 560], ["hound", 960, 520]],
     shape(body, level) {
       body.mass *= 1.6 ** level;
       body.gravity *= 1 + Math.max(0, level) * 0.8;
@@ -12,6 +13,7 @@ const LAWS = {
   size: {
     name: "Size", noun: "size", low: "tiny", high: "huge",
     harm: "Big things crush small ones, and growing shoves neighbours away.",
+    causes: ["crush", "swell"], spots: [["hound", 890, 500], ["hound", 924, 500], ["hound", 907, 530]],
     shape(body, level) {
       body.scale *= 1.5 ** level;
       body.mass *= 1.8 ** level;
@@ -20,6 +22,7 @@ const LAWS = {
   speed: {
     name: "Speed", noun: "speed", low: "slow", high: "fast",
     harm: "Fast crashes. Shoves pile up in slow things until they speed up.",
+    causes: ["crash"], spots: [["hound", 950, 490], ["hound", 950, 550], ["hound", 1000, 520]],
     shape(body, level) {
       body.pace *= level < 0 ? 1 + level * 0.45 : 1 + level * 0.75;
       body.hold *= level < 0 ? 1 + level * 0.45 : 1 / (1 + level * 0.5);
@@ -28,11 +31,13 @@ const LAWS = {
   pull: {
     name: "Pull", noun: "pull", low: "repelling", high: "pulling",
     harm: "Things dragged or driven into each other.",
+    causes: ["crash"], spots: [["hound", 890, 520], ["hound", 950, 450], ["hound", 950, 590], ["hound", 1000, 520]],
     shape(body, level) { body.pull += level; },
   },
   bounce: {
     name: "Bounce", noun: "bounce", low: "limp", high: "bouncy",
     harm: "Limp things break on whatever they hit. Bouncy ones hit harder.",
+    causes: ["crash"], spots: [["hound", 950, 490], ["hound", 950, 550], ["hound", 1000, 520]],
     shape(body, level) {
       body.bounce += level < 0 ? level * 0.2 : level * 0.45;
       body.impact *= level < 0 ? 1 - level * 0.6 : 1 - level * 0.1;
@@ -44,6 +49,7 @@ const LAWS = {
   solidity: {
     name: "Solidity", noun: "solidity", low: "ghostly", high: "immovable",
     harm: "Turning solid again bursts, worst if it's inside something.",
+    causes: ["merge"], spots: [["hound", 890, 500], ["hound", 925, 540], ["hound", 890, 570]],
     shape(body, level) {
       if (level <= -0.8) body.ghost = true;
       if (level <= 0) return;

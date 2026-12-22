@@ -7,6 +7,7 @@ const ahead = ({ x, y }, angle, along, across = 0) => ({
 const SHAPES = {
   cone: {
     name: "Cone", text: "My hits fan out in front of me.",
+    lesson: { todo: "Hit all three at once.", start: { x: 300, y: 780 }, spots: [["hound", 390, 735], ["hound", 410, 780], ["hound", 390, 825]] },
     area(from, angle, distance, scale) {
       const reach = 150 * scale;
       const edge = Array.from({ length: 9 }, (_, i) => ahead(from, angle + (i - 4) * 0.2, reach));
@@ -15,12 +16,14 @@ const SHAPES = {
   },
   ring: {
     name: "Ring", text: "My hits strike everything around me.",
+    lesson: { todo: "Stand in the middle and hit all three at once.", start: { x: 400, y: 780 }, spots: [["hound", 320, 780], ["hound", 470, 730], ["hound", 440, 850]] },
     area(from, angle, distance, scale) {
       return { center: from, origin: from, points: around(from.x, from.y, 118 * scale) };
     },
   },
   line: {
     name: "Line", text: "My hits run far in a narrow line.",
+    lesson: { todo: "Line them up and hit all three at once.", start: { x: 220, y: 780 }, spots: [["hound", 330, 780], ["hound", 420, 780], ["hound", 510, 780]] },
     area(from, angle, distance, scale) {
       const reach = 330 * scale, half = 20 * scale;
       return { center: ahead(from, angle, Math.min(distance, reach)), origin: from, points: [ahead(from, angle, 0, -half), ahead(from, angle, reach, -half), ahead(from, angle, reach, half), ahead(from, angle, 0, half)] };
@@ -28,6 +31,7 @@ const SHAPES = {
   },
   throw: {
     name: "Throw", text: "My hits land wherever I aim, a moment later.", delay: 0.32,
+    lesson: { todo: "Aim at the far pair and hit both at once.", start: { x: 220, y: 780 }, spots: [["hound", 500, 750], ["hound", 500, 810]] },
     area(from, angle, distance, scale) {
       const center = ahead(from, angle, Math.min(360, Math.max(40, distance)));
       return { center, origin: center, points: around(center.x, center.y, 78 * scale) };

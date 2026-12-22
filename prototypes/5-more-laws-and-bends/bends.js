@@ -1,6 +1,7 @@
 const BENDS = {
   steal: {
     name: "Steal",
+    spots: [["hound", 890, 490], ["hound", 890, 560]],
     power: ({ noun }) => `What I hit loses its ${noun}, and I gain it.`,
     dash: () => "I spend everything I stole, and it all goes back.",
     tip: ({ high }) => `Hit a few foes until you're ${high}. Then dash into something.`,
@@ -26,6 +27,7 @@ const BENDS = {
 
   bind: {
     name: "Bind",
+    spots: [["hound", 890, 490], ["hound", 890, 560]],
     power: () => "What I hit is tied to me. Move, change or hurt one of us, and the rest feel it.",
     dash: ({ low, high }) => `I turn ${low}. If I'm already ${low}, I turn ${high}.`,
     tip: () => "Hit two or three foes. Dash, then dash again.",
@@ -48,6 +50,7 @@ const BENDS = {
 
   tide: {
     name: "Tide",
+    spots: [["hound", 890, 520]],
     power: ({ low, high }) => `I keep swinging between ${low} and ${high}. What I hit becomes whatever I am right now.`,
     dash: () => "I stop swinging for two seconds.",
     tip: ({ low, high }) => `Watch the bar beside you. Hit foes when it's ${high}, then when it's ${low}.`,
@@ -67,6 +70,7 @@ const BENDS = {
 
   store: {
     name: "Store",
+    spots: [["hound", 890, 520]],
     power: () => "What I hit is marked, up to three times. Nothing else happens yet.",
     dash: ({ low, high }) => `Every mark lands at once: ${low}, then thrown and ${high}. More marks, more effect.`,
     tip: () => "Hit foes two or three times each. Then dash and watch.",
@@ -98,6 +102,7 @@ const BENDS = {
 
   place: {
     name: "Place",
+    spots: [["hound", 890, 520]],
     power: ({ low }) => `I plant a circle where I hit. Everything inside turns ${low}, even me. I can have three.`,
     dash: ({ low, high }) => `My circles flip between ${low} and ${high}.`,
     tip: () => "Plant circles under the foes. Dash to flip them.",
@@ -116,6 +121,7 @@ const BENDS = {
 
   spread: {
     name: "Spread",
+    spots: [["hound", 890, 520], ["hound", 934, 520], ["hound", 978, 520]],
     power: ({ low }) => `What I hit turns ${low}, and passes it to whatever it touches.`,
     dash: ({ low, high }) => `Everything carrying it flips between ${low} and ${high}.`,
     tip: () => "Hit one foe in a crowd and watch it travel. Then dash.",

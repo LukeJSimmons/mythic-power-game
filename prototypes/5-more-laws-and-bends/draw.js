@@ -19,6 +19,7 @@ function drawWorld(ctx, world, width, height) {
   ctx.translate(-camera.x, -camera.y * TILT);
   if (!calmMotion.matches) ctx.translate(Math.sin(world.time * 90) * world.jolt, Math.cos(world.time * 77) * world.jolt);
   drawGround(ctx);
+  for (const { x, y, text } of world.lesson?.signs ?? []) drawSign(ctx, x, y, text);
   for (const one of world.heroes) for (const circle of one.circles) drawCircle(ctx, circle, one.power.law, world.time);
   for (const body of world.bodies) drawField(ctx, body, world.time);
   for (const mark of world.marks) if (["pulse", "area"].includes(mark.type)) drawMark(ctx, mark, world.time);
@@ -28,12 +29,13 @@ function drawWorld(ctx, world, width, height) {
   const standing = [...world.bodies, ...ARENA.posts.map((post) => ({ ...post, post: true }))].sort((a, b) => a.y - b.y);
   for (const body of standing) body.post ? drawPost(ctx, body) : drawBody(ctx, body, world);
   for (const mark of world.marks) {
-    if (mark.type === "number") drawNumber(ctx, mark, world.time);
+    if (mark.type === "number") drawNumber(ctx, mark, world.time, world.training);
     if (mark.type === "word") drawWord(ctx, mark, world.time);
     if (mark.type === "flow") drawFlow(ctx, mark, world.time);
     if (mark.type === "lob") drawLob(ctx, mark, world.time);
   }
   for (const one of world.heroes) for (const [body, count] of one.marked) drawMarks(ctx, body, count);
+  if (world.training) for (const body of world.bodies) drawState(ctx, body);
   drawReach(ctx, world);
   ctx.restore();
   return camera;
@@ -171,7 +173,28 @@ function drawMark(ctx, mark, time) {
   ctx.globalAlpha = 1;
 }
 
-function drawNumber(ctx, mark, time) {
+const CAUSES = { fall: "fall", crash: "crash", crush: "crushed", swell: "squeezed", merge: "burst", shock: "shockwave", hit: "hit", react: "reaction", tie: "shared", pit: "pit", shot: "arrow" };
+
+function label(ctx, text, x, y, color, size = 15) {
+  ctx.font = `800 ${size}px system-ui, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#14171c";
+  ctx.fillStyle = color;
+  ctx.strokeText(text, x, y);
+  ctx.fillText(text, x, y);
+}
+
+function drawSign(ctx, x, y, text) { label(ctx, text, x, y * TILT, "#a9bab4", 22); }
+
+function drawState(ctx, body) {
+  const [law, dial] = Object.entries(body.dials).find(([, { level }]) => Math.abs(level) > 0.5) ?? [];
+  const below = body.y * TILT + body.r * TILT + 16;
+  if (dial) label(ctx, dial.level > 0 ? LAWS[law].high : LAWS[law].low, body.x, below, dial.level > 0 ? HIGH : LOW);
+  else if (body.weak) label(ctx, "weak", body.x, below, "#f4efe2");
+}
+
+function drawNumber(ctx, mark, time, named) {
   const age = (time - mark.born) / mark.life;
   ctx.globalAlpha = 1 - age * age;
   ctx.font = "700 17px system-ui, sans-serif";
@@ -180,8 +203,9 @@ function drawNumber(ctx, mark, time) {
   ctx.strokeStyle = "#14171c";
   ctx.fillStyle = mark.foe ? (mark.cause === "tie" ? "#79d7ff" : "#fff") : "#ff8d7a";
   const y = mark.y * TILT - mark.z - 10 - age * 26;
-  ctx.strokeText(mark.text, mark.x, y);
-  ctx.fillText(mark.text, mark.x, y);
+  const text = named ? `${mark.text} ${CAUSES[mark.cause]}` : mark.text;
+  ctx.strokeText(text, mark.x, y);
+  ctx.fillText(text, mark.x, y);
   ctx.globalAlpha = 1;
 }
 
