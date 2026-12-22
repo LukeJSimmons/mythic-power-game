@@ -4,7 +4,7 @@ const TOWN = {
   name: "The town", theme: "town", width: 1360, height: 960, start: { x: 560, y: 470 }, drops: [], entries: [], waves: [],
   rocks: [[250, 640], [330, 560]],
   posts: [{ x: 700, y: 470, r: 34, isRock: true }, ...wall(150, 200, 3, 0, 60), ...wall(390, 200, 3, 0, 60)],
-  gates: [{ trip: "fort", x: 1210, y: 470, r: 95 }, { trip: "mine", x: 930, y: 820, r: 95 }, { trip: "pass", x: 930, y: 130, r: 95 }].map((gate) => ({ ...gate, name: TRIP_NAMES[gate.trip], count: null, leavesAt: null, isUnderWay: false })),
+  gates: [{ trip: "fort", x: 1210, y: 470, r: 95 }, { trip: "mine", x: 930, y: 820, r: 95 }, { trip: "pass", x: 930, y: 130, r: 95 }].map((gate) => ({ ...gate, name: TRIP_NAMES[gate.trip], leavesIn: null, leavesAt: null, isUnderWay: false })),
   spots: [{ kind: "well", name: "Be someone else", x: 520, y: 800, r: 60 }, { kind: "elder", name: "The elder", x: 580, y: 140, r: 60 }],
   dummies: [
     ["hound", 240, 230], ["hound", 285, 270], ["hound", 240, 310], ["brute", 250, 440],
@@ -42,14 +42,14 @@ class Town extends Trip {
   }
 
   stepGate(gate, here, players) {
-    if (!here.length) return Object.assign(gate, { leavesAt: null, count: null });
+    if (!here.length) return Object.assign(gate, { leavesAt: null, leavesIn: null });
     for (const hero of here) hero.atGate = gate.trip;
     gate.leavesAt ??= this.time + GATE.waits;
     if (here.length === players.length || gate.isUnderWay) gate.leavesAt = Math.min(gate.leavesAt, this.time + GATE.alone);
-    gate.count = Math.max(1, Math.ceil(gate.leavesAt - this.time));
+    gate.leavesIn = Math.max(1, Math.ceil(gate.leavesAt - this.time));
     if (this.time < gate.leavesAt) return;
     this.leaving = { trip: gate.trip, heroes: here };
-    Object.assign(gate, { leavesAt: null, count: null });
+    Object.assign(gate, { leavesAt: null, leavesIn: null });
   }
 
   takeLeaving() {

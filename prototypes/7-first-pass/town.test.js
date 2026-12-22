@@ -32,7 +32,7 @@ test("a gate shows who is ready, waits a moment for the rest, and never longer",
   wait(room, 1);
   assert.equal(ann.hero.atGate, "mine");
   assert.equal(cy.hero.atGate, null);
-  assert.ok(gate("mine").count >= 4);
+  assert.ok(gate("mine").leavesIn >= 4);
   wait(room, GATE.waits - 2);
   assert.equal(ann.world, room.town);
   stand(bo, gate("mine"));
@@ -48,7 +48,7 @@ test("everyone in the gate means no waiting, and stepping out calls it off", () 
   stand(ann, TOWN.start);
   wait(room, GATE.waits);
   assert.equal(ann.world, room.town);
-  assert.equal(gate("pass").count, null);
+  assert.equal(gate("pass").leavesIn, null);
   for (const seat of [ann, bo]) stand(seat, gate("pass"));
   wait(room, GATE.alone + 0.2);
   assert.ok(ann.world === bo.world && ann.world !== room.town);

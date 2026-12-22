@@ -176,7 +176,7 @@ class Room {
   }
 
   state() {
-    const seats = [...this.seats.values()].map(({ id, name, powerId, earned, world, last }) => ({ id, name, powerId, earned, isOut: world !== this.town, trip: world === this.town ? null : world.tripId, last }));
+    const seats = [...this.seats.values()].map(({ id, name, powerId, earned, world, last }) => ({ id, name, powerId, earned, isIn: true, isOut: world !== this.town, trip: world === this.town ? null : world.tripId, last }));
     return { type: "room", seats, isOut: this.trips.size > 0 };
   }
 }

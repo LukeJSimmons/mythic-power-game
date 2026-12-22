@@ -65,7 +65,7 @@ function drawTownGate(ctx, world, gate) {
   const ready = world.heroes.filter(({ atGate }) => atGate === gate.trip), tone = ready.length || gate.isUnderWay ? READY : GOAL;
   oval(ctx, gate.x, gate.y, gate.r, `${tone}22`, tone, 5);
   label(ctx, gate.name, gate.x, gate.y * TILT - 8, "#f4efe2", 21);
-  const says = gate.count ? `${gate.isUnderWay ? "Joining" : "Setting out"} in ${gate.count}` : gate.isUnderWay ? "Friends are here. Walk in to join" : "Stand here to set out";
+  const says = gate.leavesIn ? `${gate.isUnderWay ? "Joining" : "Setting out"} in ${gate.leavesIn}` : gate.isUnderWay ? "Friends are here. Walk in to join" : "Stand here to set out";
   label(ctx, says, gate.x, gate.y * TILT + 15, tone, 15);
   if (ready.length) label(ctx, `Ready: ${ready.map(({ name }) => name ?? "You").join(", ")}`, gate.x, gate.y * TILT + 36, "#f4efe2", 15);
 }
