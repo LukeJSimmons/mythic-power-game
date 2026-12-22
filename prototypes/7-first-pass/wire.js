@@ -1,5 +1,5 @@
-const SHARED = ["place", "ally"];
-const PRIVATE = new Set(["bend", "input", "struck", "landing", "stolen", "calmAt", "gone"]);
+const SHARED = ["place", "ally", "goal"];
+const PRIVATE = new Set(["bend", "input", "struck", "landing", "stolen", "calmAt", "gone", "by", "helper", "sore", "soreAt", "heldFor", "count"]);
 const MISSING = Symbol("missing");
 
 const isBody = (value) => value.id !== undefined && value.kind !== undefined;
@@ -15,7 +15,10 @@ function pack(value) {
   return packFields(value);
 }
 
-const packFields = (object, skip = PRIVATE) => Object.fromEntries(Object.entries(object).filter(([key, value]) => !skip.has(key) && value !== undefined && typeof value !== "function").map(([key, value]) => [key, pack(value)]));
+const packFields = (object, skip = PRIVATE) => Object.fromEntries(Object.entries(object).filter(([key, value]) => !skip.has(key) && value !== undefined && typeof value !== "function").map(([key, value]) => [key, key === "dials" ? packDials(value) : pack(value)]));
+const QUIET = new Set(["swept", "carried", "crushed", "swollen"]);
+const liveTimers = (timers, time) => Object.fromEntries(Object.entries(timers).filter(([name, until]) => until > time && !QUIET.has(name)));
+const packDials = (dials) => Object.fromEntries(Object.entries(dials).filter(([, { level, target }]) => level || target).map(([law, { level, target }]) => [law, { level: pack(level), target }]));
 
 function unpack(value, bodies) {
   if (value === null || typeof value !== "object") return value;
@@ -56,7 +59,7 @@ class Sender {
     for (const body of world.bodies) {
       here.add(body.id);
       if (!this.bodies.has(body.id)) this.bodies.set(body.id, {});
-      const changed = this.changes(this.bodies.get(body.id), packFields(body));
+      const changed = this.changes(this.bodies.get(body.id), packFields({ ...body, timers: liveTimers(body.timers, world.time) }));
       if (Object.keys(changed).length) news.bodies.push([body.id, changed]);
     }
     for (const id of this.bodies.keys()) if (!here.has(id)) {
