@@ -1,0 +1,342 @@
+function showFork(world, hero) { if (hero === world.hero) world.seen.fork = true; }
+
+const BENDS = {
+  steal: {
+    name: "Steal", mastered: "You steal from everyone near the foe you hit",
+    spots: [["hound", 890, 490], ["hound", 890, 560]],
+    power: ({ noun }) => `What I hit loses its ${noun}, and I gain it.`,
+    dash: () => "I spend everything I stole, and it all goes back.",
+    tip: ({ high }) => `Hit a few foes until you're ${high}. Then dash into something.`,
+    start(hero) { hero.stolen = []; },
+    hit(world, hero, struck) {
+      const isNear = (foe) => struck.some((body) => body.isFoe && gap(body, foe) < 130);
+      const bodies = world.mastered("bend") ? [...new Set([...struck, ...world.foes.filter((foe) => !foe.gone && isNear(foe))])] : struck;
+      let taken = 0;
+      for (const body of bodies) {
+        const before = world.level(body, hero.law);
+        const after = Math.max(-hero.limit, before - 0.85 * hero.limit);
+        taken += before - after;
+        world.change(body, hero.law, after, 4.5);
+        hero.stolen.push(body);
+        world.flow(body, hero, "high");
+      }
+      if (taken) world.change(hero, hero.law, Math.min(hero.limit, world.level(hero, hero.law) + 0.2 * hero.limit + taken * 0.4), Infinity);
+    },
+    landed(world, hero) {
+      for (const body of hero.stolen) world.restore(body, hero.law);
+      world.restore(hero, hero.law);
+      hero.stolen = [];
+    },
+    forks: {
+      hoard: {
+        name: "Hoard", text: "My dash gives theirs back, but I keep mine. I lose some each time I'm hurt instead.",
+        dash: () => "They get theirs back, and I keep everything I gained.",
+        lesson: { todo: "Hit a foe, then dash. You keep what you stole." },
+        landed(world, hero) {
+          for (const body of hero.stolen) world.restore(body, hero.law);
+          hero.stolen = [];
+          if (world.level(hero, hero.law) > 0) showFork(world, hero);
+        },
+        hurt(world, hero) {
+          const left = world.level(hero, hero.law) - hero.limit * 0.35;
+          if (left > 0.1) world.change(hero, hero.law, left, Infinity);
+          else world.restore(hero, hero.law);
+        },
+      },
+      deliver: {
+        name: "Deliver", text: "My dash gives everything I stole to the first foe I touch, and hurls it.",
+        dash: ({ high }) => `The first foe I touch gets everything I stole. It's hurled away, ${high}.`,
+        lesson: { todo: "Hit one foe a few times, then dash into another." },
+        start(hero) { Object.assign(hero, { stolen: [], deliverUntil: 0 }); },
+        landed() {},
+        dashed(world, hero) { hero.deliverUntil = world.time + 2.5; },
+        step(world, hero) {
+          const level = world.level(hero, hero.law);
+          if (world.time > hero.deliverUntil || level <= 0) return;
+          const touched = world.foes.find((foe) => !foe.gone && gap(foe, hero) < foe.r + hero.r + 20 && Math.abs(foe.z - hero.z) < 130);
+          if (!touched) return;
+          hero.deliverUntil = 0;
+          for (const body of hero.stolen) if (body !== touched) world.restore(body, hero.law);
+          hero.stolen = [];
+          world.restore(hero, hero.law);
+          world.push(touched, angleTo(hero, touched), level * 260);
+          touched.vz = Math.max(touched.vz, level * 210);
+          world.change(touched, hero.law, level, 2.5);
+          world.flow(hero, touched, "high");
+          showFork(world, hero);
+        },
+      },
+    },
+  },
+
+  bind: {
+    name: "Bind", mastered: "Foes you tie share all their pain, and you can tie eight",
+    spots: [["hound", 890, 490], ["hound", 890, 560]],
+    power: () => "What I hit is tied to me. Move, change or hurt one of us, and the rest feel it.",
+    dash: ({ low, high }) => `I turn ${low}. If I'm already ${low}, I turn ${high}.`,
+    tip: () => "Hit two or three foes. Dash, then dash again.",
+    start(hero) { hero.ties = []; },
+    hit(world, hero, bodies) {
+      for (const body of bodies) {
+        hero.ties = hero.ties.filter((tie) => tie.body !== body);
+        hero.ties.push({ body, until: world.time + 9 });
+        world.flow(hero, body, "power");
+      }
+      hero.ties = hero.ties.slice(world.mastered("bend") ? -8 : -5);
+    },
+    dashed(world, hero) {
+      world.change(hero, hero.law, world.level(hero, hero.law) < -0.4 ? hero.limit : -hero.limit, 3);
+    },
+    step(world, hero) {
+      hero.ties = hero.ties.filter(({ body, until }) => !body.gone && until > world.time);
+    },
+    forks: {
+      leash: {
+        name: "Leash", text: "Whatever is tied to me is dragged along wherever I go.",
+        lesson: { todo: "Hit both foes, then walk away and drag them behind you." },
+        step(world, hero, dt) {
+          hero.ties = hero.ties.filter(({ body, until }) => !body.gone && until > world.time);
+          for (const { body } of hero.ties) {
+            const slack = gap(hero, body) - hero.r - body.r - 95;
+            if (slack <= 0) continue;
+            const toMe = angleTo(body, hero);
+            const coming = (body.vx * Math.cos(toMe) + body.vy * Math.sin(toMe)) * body.pace;
+            if (coming < Math.min(520, 120 + slack * 3)) world.push(body, toMe, 2600 * Math.sqrt(body.mass) * dt, true);
+            body.windupLeft = 0;
+            if (slack > 8) showFork(world, hero);
+          }
+        },
+      },
+      puppets: {
+        name: "Puppets", text: "My foes are tied to each other, not to me.", apart: true,
+        power: () => "What I hit is tied to the others I hit. Move, change or hurt one, and the rest feel it.",
+        dash: ({ low, high }) => `Everyone tied turns ${low}. If they already are, they turn ${high}. I stay as I am.`,
+        lesson: { todo: "Hit both foes, then dash. They change and you don't." },
+        dashed(world, hero) {
+          const [first] = hero.ties;
+          if (!first) return;
+          world.change(first.body, hero.law, world.level(first.body, hero.law) < -0.4 ? hero.limit : -hero.limit, 3);
+          if (hero.ties.length > 1) showFork(world, hero);
+        },
+      },
+    },
+  },
+
+  tide: {
+    name: "Tide", mastered: "What you hit always gets your full tide, and keeps it twice as long",
+    spots: [["hound", 890, 520]],
+    power: ({ low, high }) => `I keep swinging between ${low} and ${high}. What I hit becomes whatever I am right now.`,
+    dash: () => "I stop swinging for two seconds.",
+    tip: ({ low, high }) => `Watch the bar beside you. Hit foes when it's ${high}, then when it's ${low}.`,
+    start(hero) { Object.assign(hero, { phase: 0, heldUntil: 0 }); },
+    hit(world, hero, bodies) {
+      const level = world.level(hero, hero.law), mastered = world.mastered("bend");
+      for (const body of bodies) {
+        world.change(body, hero.law, mastered ? (Math.sign(level) || 1) * hero.limit : level, mastered ? 6 : 3);
+        world.flow(hero, body, world.level(hero, hero.law) > 0 ? "high" : "low");
+      }
+    },
+    dashed(world, hero) { hero.heldUntil = world.time + 2; },
+    step(world, hero, dt) {
+      if (world.time > hero.heldUntil) hero.phase += dt / 5.5;
+      world.change(hero, hero.law, hero.limit * Math.sin(hero.phase * Math.PI * 2), 1);
+    },
+    forks: {
+      snap: {
+        name: "Snap", text: "My dash flips me straight to the other side.",
+        dash: ({ low, high }) => `I flip at once, from ${low} to ${high} or back.`,
+        lesson: { todo: "Watch the bar beside you, then dash to flip it." },
+        dashed(world, hero) {
+          hero.phase = Math.sin(hero.phase * Math.PI * 2) >= 0 ? 0.75 : 0.25;
+          showFork(world, hero);
+        },
+      },
+      undertow: {
+        name: "Undertow", text: "Anyone close to me swings with me.",
+        lesson: { todo: "Stand next to the foe and wait. It swings with you." },
+        step(world, hero, dt) {
+          BENDS.tide.step(world, hero, dt);
+          const level = world.level(hero, hero.law);
+          hero.circles = [{ x: hero.x, y: hero.y, r: 120, level, until: Infinity }];
+          for (const body of world.bodies) {
+            if (body === hero || gap(hero, body) > 120 + body.r) continue;
+            world.change(body, hero.law, level, 0.4);
+            if (body.isFoe && Math.abs(level) > 0.6) showFork(world, hero);
+          }
+        },
+      },
+    },
+  },
+
+  store: {
+    name: "Store", mastered: "Every hit leaves two marks, up to six",
+    spots: [["hound", 890, 520]],
+    power: () => "What I hit is marked, up to three times. Nothing else happens yet.",
+    dash: ({ low, high }) => `Every mark lands at once: ${low}, then thrown and ${high}. More marks, more effect.`,
+    tip: () => "Hit foes two or three times each. Then dash and watch.",
+    start(hero) { Object.assign(hero, { marked: new Map(), landing: [] }); },
+    most: 3,
+    hit(world, hero, bodies) {
+      for (const body of bodies) {
+        hero.marked.set(body, Math.min(world.mastered("bend") ? this.most * 2 : this.most, (hero.marked.get(body) ?? 0) + (world.mastered("bend") ? 2 : 1)));
+        world.flow(hero, body, "power");
+      }
+    },
+    dashed(world, hero) {
+      for (const [body, marks] of hero.marked) this.release(world, hero, body, marks);
+    },
+    release(world, hero, body, marks) {
+      const shove = hero.limit * (0.25 + marks * 0.25), strength = Math.min(shove, hero.limit * 1.6);
+      world.change(body, hero.law, -strength, 1.6);
+      hero.landing.push({ body, strength, shove, at: world.time + 1.1 });
+      hero.marked.delete(body);
+    },
+    step(world, hero) {
+      for (const { body, strength, shove, at } of hero.landing) {
+        if (at > world.time || body.gone) continue;
+        world.push(body, angleTo(hero, body), shove * 230);
+        world.change(body, hero.law, strength, 1.6);
+      }
+      hero.landing = hero.landing.filter(({ at }) => at > world.time);
+      for (const body of hero.marked.keys()) if (body.gone) hero.marked.delete(body);
+    },
+    forks: {
+      patience: {
+        name: "Patience", text: "There's no limit to the marks on a foe, but being hurt wipes them all.", most: Infinity,
+        power: () => "What I hit is marked, as many times as I like. Nothing else happens yet.",
+        lesson: { todo: "Mark the foe five times, then dash." },
+        release(world, hero, body, marks) {
+          BENDS.store.release(world, hero, body, marks);
+          if (marks > 3) showFork(world, hero);
+        },
+        hurt(world, hero) { hero.marked.clear(); },
+      },
+      overflow: {
+        name: "Overflow", text: "The third mark sets itself off, with no dash needed.",
+        lesson: { todo: "Mark the foe three times and stand back." },
+        hit(world, hero, bodies) {
+          BENDS.store.hit.call(this, world, hero, bodies);
+          for (const body of bodies) if (hero.marked.get(body) >= 3) {
+            this.release(world, hero, body, hero.marked.get(body));
+            showFork(world, hero);
+          }
+        },
+      },
+    },
+  },
+
+  place: {
+    name: "Place", mastered: "Your circles are far bigger, and you can have five",
+    spots: [["hound", 890, 520]],
+    power: ({ low }) => `I plant a circle where I hit. Everything inside turns ${low}, even me. I can have three.`,
+    dash: ({ low, high }) => `My circles flip between ${low} and ${high}.`,
+    tip: () => "Plant circles under the foes. Dash to flip them.",
+    start(hero) { hero.circles = []; },
+    hit(world, hero, bodies, { x, y }) {
+      const mastered = world.mastered("bend"), r = mastered ? 155 : 100;
+      if (hero.circles.some((circle) => gap(circle, { x, y }) < r - 5)) return;
+      hero.circles = [...hero.circles, { x, y, r, level: -hero.limit, until: world.time + 15 }].slice(mastered ? -5 : -3);
+    },
+    dashed(world, hero) { for (const circle of hero.circles) circle.level *= -1; },
+    step(world, hero) {
+      hero.circles = hero.circles.filter(({ until }) => until > world.time);
+      for (const circle of hero.circles)
+        for (const body of world.bodies) if (gap(body, circle) < circle.r) world.change(body, hero.law, circle.level, 0.35);
+    },
+    forks: {
+      shadow: {
+        name: "Shadow", text: "I have one big circle, and it follows me.",
+        power: ({ low }) => `A big circle follows me. Everything inside turns ${low}, even me. What I hit stays that way for a while.`,
+        dash: ({ low, high }) => `My circle flips between ${low} and ${high}.`,
+        tip: () => "Walk into the foes, then dash to flip your circle.",
+        lesson: { todo: "Walk up to the foe so your circle covers it." },
+        start(hero) { hero.circles = [{ x: hero.x, y: hero.y, r: 150, level: -hero.limit, until: Infinity }]; },
+        hit(world, hero, bodies) { for (const body of bodies) world.change(body, hero.law, hero.circles[0].level, 2.5); },
+        step(world, hero) {
+          const [circle] = hero.circles;
+          Object.assign(circle, { x: hero.x, y: hero.y, r: world.mastered("bend") ? 230 : 150, level: Math.sign(circle.level) * hero.limit });
+          for (const body of world.bodies) {
+            if (gap(body, circle) > circle.r) continue;
+            world.change(body, hero.law, circle.level, Math.max(0.35, (body.dials[hero.law]?.until ?? 0) - world.time));
+            if (body.isFoe) showFork(world, hero);
+          }
+        },
+      },
+      traps: {
+        name: "Traps", text: "My circles never run out, and whoever leaves one stays changed for a while.",
+        power: ({ low }) => `I plant a circle where I hit. Whatever enters turns ${low}, and stays so after leaving. I can have three.`,
+        lesson: { todo: "Plant a circle on the foe, then hit it out of there." },
+        hit(world, hero, bodies, center) {
+          BENDS.place.hit(world, hero, bodies, center);
+          for (const circle of hero.circles) circle.until = Infinity;
+        },
+        step(world, hero) {
+          for (const circle of hero.circles) for (const body of world.bodies) if (gap(body, circle) < circle.r) {
+            world.change(body, hero.law, circle.level, 3);
+            if (body.isFoe) showFork(world, hero);
+          }
+        },
+      },
+    },
+  },
+
+  spread: {
+    name: "Spread", mastered: "It crosses wide gaps and lasts twice as long",
+    spots: [["hound", 890, 520], ["hound", 934, 520], ["hound", 978, 520]],
+    power: ({ low }) => `What I hit turns ${low}, and passes it to whatever it touches.`,
+    dash: ({ low, high }) => `Everything carrying it flips between ${low} and ${high}.`,
+    tip: () => "Hit one foe in a crowd and watch it travel. Then dash.",
+    start(hero) { hero.carriers = new Map(); },
+    hit(world, hero, bodies) { for (const body of bodies) this.give(world, hero, hero, body, -hero.limit, world.time + (world.mastered("bend") ? 10 : 5)); },
+    give(world, hero, from, body, level, until) {
+      hero.carriers.set(body, { level, until });
+      world.change(body, hero.law, level, until - world.time);
+      world.flow(from, body, level > 0 ? "high" : "low");
+    },
+    dashed(world, hero) {
+      for (const [body, { level }] of hero.carriers) this.give(world, hero, hero, body, -level, world.time + 3);
+    },
+    step(world, hero) {
+      for (const [body, { level, until }] of [...hero.carriers]) {
+        if (body.gone || until <= world.time) {
+          hero.carriers.delete(body);
+          continue;
+        }
+        for (const other of world.bodies)
+          if ((other !== hero || this.catches) && other !== body && !hero.carriers.has(other) && Math.abs(other.z - body.z) < 60 && gap(other, body) < other.r + body.r + (world.mastered("bend") ? 90 : 16))
+            this.give(world, hero, body, other, level, until);
+        if (body === hero) showFork(world, hero);
+      }
+    },
+    forks: {
+      jump: {
+        name: "Jump across", text: "It jumps gaps instead of needing a touch, but whoever passes it on loses it.",
+        power: ({ low }) => `What I hit turns ${low}. A moment later it jumps to someone else nearby, and lets go of the first.`,
+        lesson: { todo: "Hit one foe, stand back and watch it travel.", spots: [["hound", 890, 520], ["hound", 965, 650], ["hound", 850, 750]] },
+        hit(world, hero, bodies) { for (const body of bodies) this.give(world, hero, hero, body, -hero.limit, world.time + 5); },
+        give(world, hero, from, body, level, until, jumps = 0) {
+          const jumpsAt = hero.carriers.get(body)?.jumpsAt ?? world.time + 0.7;
+          BENDS.spread.give(world, hero, from, body, level, until);
+          Object.assign(hero.carriers.get(body), { from, jumps, jumpsAt });
+        },
+        step(world, hero) {
+          for (const [body, { level, until, from, jumps, jumpsAt }] of [...hero.carriers]) {
+            if (body.gone || until <= world.time) hero.carriers.delete(body);
+            if (jumps >= 8 || world.time < jumpsAt || until <= world.time) continue;
+            const next = nearestTo(body, world.foes.filter((foe) => foe !== body && foe !== from && !foe.gone && !hero.carriers.has(foe) && gap(foe, body) < (world.mastered("bend") ? 420 : 260)));
+            if (!next) continue;
+            hero.carriers.delete(body);
+            world.restore(body, hero.law);
+            world.push(next, angleTo(body, next), 200);
+            this.give(world, hero, body, next, level, world.time + 3, jumps + 1);
+            showFork(world, hero);
+          }
+        },
+      },
+      host: {
+        name: "Host", text: "I can catch it too, and pass it on by touch.", catches: true,
+        lesson: { todo: "Hit a foe, then walk into it and catch it." },
+      },
+    },
+  },
+};

@@ -15,6 +15,7 @@ Start here:
 | `prototypes/4-laws-and-bends` | A law of the world, and how you bend it | "Fantastic". Frozen: don't change it, so later versions can be compared with it |
 | `prototypes/5-more-laws-and-bends` | 4 plus three laws (pull, bounce, solidity), three bends (store, place, spread), four hit shapes, four reactions, five movements, two choices for each bend and a slider from new to grown | "Another great pass", but some powers had no real way to attack. Solidity, bounce, speed and store since fixed. With the fixes and reactions: "This is looking great", but too chaotic to see how a power works, so it now opens in calm training grounds (not yet tried by Luke or his friends) |
 | `prototypes/6-cliff-fort` | 5 plus a trip: three cliff fights, a boss called the Ram, and a power that grows through six big levels | First pass was too easy and its levels went unnoticed. Second pass not yet played by Luke |
+| `prototypes/7-first-pass` | The first version for friends. Run `play.command` and they join from their own browsers on your Wi-Fi | Being built |
 
 To play one, open its `index.html` in a browser. To test one, run its `./test.sh` (needs Node). Prototype 3's `DESIGN.md` explains it in detail. In prototype 2, `DESIGN.md` also has notes written after it was built.
 
