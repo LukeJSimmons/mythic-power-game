@@ -49,14 +49,14 @@ function walkOnce({ powers, skill, seed, trip: tripId, earned }) {
     trip.step(1 / 60);
     if (trip.slowFor) trip.slowFor = 0;
   }
-  return { won: trip.won, isStuck: trip.time >= LONGEST, places: places.map(({ name, isBoss, fights, seconds, harm }) => ({ name, isBoss, fights, seconds, harm })), level: trip.rank, earned: trip.earned, cliff: trip.stats.pit, all: Object.entries(trip.stats).reduce((sum, [cause, harm]) => (cause === "taken" ? sum : sum + harm), 0) };
+  return { won: trip.won, isStuck: trip.time >= LONGEST, places: places.map(({ name, isBoss, fights, seconds, harm }) => ({ name, isBoss, fights, seconds, harm })), level: trip.rank, earned: trip.earned, stuckWith: trip.time < LONGEST ? "" : [trip.hero, ...trip.foes].map(({ kind, x, y, z, hp }) => `${kind} ${[x, y, z, hp].map(Math.round)}`).join("; "), cliff: trip.stats.pit, all: Object.entries(trip.stats).reduce((sum, [cause, harm]) => (cause === "taken" ? sum : sum + harm), 0) };
 }
 
 function walkSeries(job) {
   const trips = [];
   let earned = 0;
   for (let i = 0; i < (job.series ?? 1); i++) {
-    trips.push(walkOnce({ ...job, seed: job.seed * 10 + i, earned }));
+    trips.push(walkOnce({ ...job, skill: i && job.skill === "fair" ? "practised" : job.skill, seed: job.seed * 10 + i, earned }));
     earned = trips[i].earned;
   }
   return trips;
@@ -74,16 +74,15 @@ function strengthAt(power, level, seed) {
   trip.hurt = (body, amount, cause, passed) => {
     const before = body.hp;
     hurt(body, amount, cause, passed);
-    if (!body.isFoe || !(body.hp < before)) return;
-    const harm = Math.min(before - body.hp, TOUGHEST);
-    total += harm;
-    body.lost = (body.lost ?? 0) + harm;
-    if (body.lost < body.life) return;
-    body.lost = 0;
-    trip.announceEvent("fell", body);
+    if (body.isFoe && body.hp < before) total += before - Math.max(0, body.hp);
   };
-  for (let i = 0; i < CROWD; i++) trip.add("hound", 500 + Math.cos(i) * 250, 500 + Math.sin(i) * 250, { hp: 1e6, maxHp: 1e6, life: KINDS.hound.hp, restsUntil: 0.5 });
-  while (trip.time < TRIAL_SECONDS) trip.step(1 / 60, playBot(trip, trip.hero, "fair"));
+  while (trip.time < TRIAL_SECONDS) {
+    while (trip.foes.length < CROWD) {
+      const angle = random() * Math.PI * 2;
+      trip.add("hound", clamp(trip.hero.x + Math.cos(angle) * 190, 30, 1370), clamp(trip.hero.y + Math.sin(angle) * 190, 30, 970), { hp: TOUGHEST, maxHp: TOUGHEST, restsUntil: trip.time + 0.3 });
+    }
+    trip.step(1 / 60, playBot(trip, trip.hero, "fair"));
+  }
   return total / TRIAL_SECONDS;
 }
 
@@ -167,8 +166,8 @@ function reportTrips(walks, title) {
     if (skill === "fair" && won[2] !== null && !inRange(won[2], WANTED.third)) mark = flag(`A fair player wins ${percent(won[2])} of third trips (wanted ${percent(WANTED.third[0])} or more)`);
     rowOf(skill + mark, mine.length, ...won.map((one) => (one === null ? "-" : percent(one))), fell || "-", mean(firsts.map(({ level }) => level)).toFixed(1), percent(mean(firsts.map(({ cliff, all }) => cliff / (all || 1)))));
   }
-  const stuck = walks.flatMap(({ powers, skill, answer }) => answer.filter(({ isStuck }) => isStuck).map(({ places }) => `${skill} ${powers[0]} in ${places.at(-1).name}`));
-  if (stuck.length) flag(`${stuck.length} trips never ended: ${stuck.slice(0, 3).join("; ")}`);
+  const stuck = walks.flatMap(({ powers, skill, answer }) => answer.filter(({ isStuck }) => isStuck).map(({ places, stuckWith }) => `${skill} ${powers[0]} in ${places.at(-1).name} (${stuckWith})`));
+  if (stuck.length) flag(`${stuck.length} trips never ended: ${stuck.slice(0, 3).join(" / ")}`);
 }
 
 function reportPlaces(walks) {
@@ -189,7 +188,7 @@ function reportPlaces(walks) {
 
 function reportLevels(trials) {
   if (!trials.length) return;
-  heading("Strength at each level (harm a second into a crowd that never thins)");
+  heading("Strength at each level (harm a second into a crowd of tough foes that never thins)");
   const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
   const levels = Array.from({ length: GROWTH.full }, (_, i) => middle(trials.map(({ answer }) => answer[i])));
   rowOf("", ...levels.map((_, i) => i + 1));
@@ -231,6 +230,9 @@ function reportParts(trials, walks) {
     }
   }
   const ranked = [...pairs].map(([key, list]) => ({ key, many: list.length, off: mean(list) * Math.sqrt(list.length / (list.length + 1)) })).sort((a, b) => a.off - b.off);
+  const possible = LISTS.reduce((sum, [, list], i) => sum + LISTS.slice(i + 1).reduce((more, [, other]) => more + Object.keys(list).length * Object.keys(other).length, 0), 0);
+  heading(`Pairs tried: ${pairs.size} of ${possible}`);
+  if (pairs.size < possible) flag(`${possible - pairs.size} pairs were not tried in time (give it more --seconds)`);
   heading("Pairs furthest from what their parts suggest (strength)");
   const show = ({ key, off, many }) => `${key} x${Math.exp(off).toFixed(2)} (${many})`;
   console.log("  weak:   " + ranked.slice(0, 5).map(show).join(", "));
@@ -265,7 +267,7 @@ function jobsFor({ what, players, skill, trip, only, seed }) {
   const party = (id, many) => [id, ...Array.from({ length: many - 1 }, () => randomPower(random).id)];
   const queues = [];
   const walk = (list, one) => queues.push(list.map((id, i) => ({ type: "walk", trip, seed: seed * 1000 + i, ...one, powers: party(id, one.many ?? players) })));
-  if (wants("trips") || wants("parts")) walk(powers, { skill: skill ?? "fair", series: 3, group: "trips" });
+  if (wants("trips") || wants("parts")) queues.push(powers.map((id, i) => ({ type: "walk", trip, seed: seed * 1000 + i, skill: skill ?? "fair", series: i % 3 ? 1 : 3, group: "trips", powers: party(id, players) })));
   if (wants("trips") && !skill) for (const other of ["clumsy", "skilled"]) walk(powers.filter((_, i) => i % 2), { skill: other, group: "trips" });
   if (wants("levels") || wants("parts")) queues.push(powers.map((id, i) => ({ type: "strength", powers: [id], seed: seed + i })));
   if (wants("party") && players === 1) for (const many of [1, 2, 3, 4, 6]) walk(powers.slice(0, 20), { skill: "fair", many, group: "party" });
