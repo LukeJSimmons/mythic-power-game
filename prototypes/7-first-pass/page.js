@@ -61,11 +61,24 @@ function goHome() {
   find("home-address").textContent = room?.addresses?.length ? `Friends on your Wi-Fi can join at ${room.addresses.join(" or ")}` : "";
   find("go").textContent = isJoining ? "Join them at the fort" : earned ? "Go again" : "Go to the fort";
   find("go").disabled = !seat;
+  paintOffer(seat);
   find("home").hidden = false;
   document.body.classList.add("at-home", "trip");
   setPaused(false);
   render();
   if (!find("join").open) find("go").focus();
+}
+
+function paintOffer({ offer, picks = [] } = {}) {
+  find("home-offer").hidden = !offer;
+  find("home-picks").textContent = picks.length ? `You always have: ${picks.map((id) => `${CHOICES[id].name}, ${CHOICES[id].text[0].toLowerCase()}${CHOICES[id].text.slice(1)}`).join(" ")}` : "";
+  find("home-offer").lastElementChild.replaceChildren(...(offer?.choices ?? []).map(({ id, name, text }) => {
+    const button = document.createElement("button"), title = document.createElement("b");
+    title.textContent = name;
+    button.append(title, text);
+    button.addEventListener("click", () => link.send({ type: "offer", offer: offer.id, choice: id }));
+    return button;
+  }));
 }
 
 function leaveHome() {
@@ -115,8 +128,8 @@ function paintTrip() {
     for (const button of find("forks-now").children) button.setAttribute("aria-pressed", button.value === power.forkId);
     find("pause-todo").textContent = !mayChoose ? "You're healed. Walk on to the right when you're ready." : power.fork ? "Try it on these three, or swap. Then walk on to the right." : "Choose how your power grows. You can try both.";
   }
-  const fallen = world.players.filter(({ down }) => down);
-  find("helping").textContent = world.hero.down ? "You're down. A friend can stand by you to help you up." : fallen.length ? `Stand by ${fallen.map(({ name }) => name).join(" and ")} to help them up.` : "";
+  const fallen = world.players.filter(({ down, out }) => down && !out);
+  find("helping").textContent = world.hero.out ? "You're out of this fight. You're back when the place is clear, or the boss gets angry." : world.hero.down ? "You're down. Crawl to a friend. They help you up by standing close." : fallen.length ? `Stand by ${fallen.map(({ name }) => name).join(" and ")} to help them up.` : "";
 }
 
 const grown = () => Number(find("grown").value) / 100;
