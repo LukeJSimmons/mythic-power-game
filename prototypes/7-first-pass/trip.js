@@ -136,7 +136,7 @@ class Trip extends Land {
 
   arrive(kind, [x, y]) {
     const foe = this.add(kind, x + (this.random() - 0.5) * 50, y + (this.random() - 0.5) * 50, { restsUntil: this.time + 1, facing: Math.PI });
-    if (KINDS[kind].isBoss) foe.hp = foe.maxHp *= 1 + PARTY.boss * (this.players.length - 1);
+    foe.hp = foe.maxHp *= 1 + PARTY[KINDS[kind].isBoss ? "boss" : "tough"] * (this.players.length - 1);
     Object.assign(foe, FOES[kind].arrives?.(this));
     return foe;
   }
@@ -258,7 +258,7 @@ class Trip extends Land {
       if (!this.has(body, "blocked")) this.mark({ type: "word", body, text: "Blocked", tone: "miss", life: 0.6 });
       return this.set(body, "blocked", 0.6);
     }
-    if (body.kind === "hero") return this.hurtHero(body, amount, cause, passed);
+    if (body.kind === "hero") return this.hurtHero(body, amount * (this.acting ? 1 : 1 + PARTY.harm * (this.players.length - 1)), cause, passed);
     const { gone: wasGone, hp } = body, hide = FOES[body.kind]?.hasHide && !this.isFlat;
     const share = hide ? thickHide(this, body) : 1;
     super.hurt(body, amount * share * (!passed && body.together > this.time ? TOGETHER.harm : 1), cause, passed);

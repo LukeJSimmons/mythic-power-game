@@ -1,4 +1,4 @@
-const GIANT = { near: 250, step: 120, reach: 175, hit: 30, shove: 560, jams: 0.8, warns: 1.05, sinks: 0.09, edge: 0.2, struck: 0.03, boulder: { seconds: 1.3, r: 84, harm: 26, size: 27, isBoulder: true }, helpers: [{}, { hound: 3 }, { shield: 2, hound: 1 }] };
+const GIANT = { near: 250, step: 120, reach: 160, hit: 25, shove: 560, jams: 0.8, warns: 1.3, sinks: 0.09, edge: 0.2, struck: 0.03, boulder: { seconds: 1.3, r: 84, harm: 26, size: 27, isBoulder: true }, helpers: [{}, { hound: 3 }, { shield: 2, hound: 1 }] };
 
 const STRIDES = {
   wait(world, boss, target) {
@@ -58,7 +58,7 @@ function fallsThrough(world, boss, patch) {
 
 addFoe("giant", {
   name: "The Giant", worth: 12, hasHide: true,
-  body: { r: 46, hp: 5600, mass: 7, walkSpeed: 80, grip: 1100, hit: 30, windup: 1, rest: 2, reach: 0, isBoss: true },
+  body: { r: 46, hp: 8000, mass: 7, walkSpeed: 80, grip: 1100, hit: 30, windup: 1, rest: 2, reach: 0, isBoss: true },
   arrives: bossStart,
   think(world, boss, target, dt) {
     boss.wish = { x: 0, y: 0 };

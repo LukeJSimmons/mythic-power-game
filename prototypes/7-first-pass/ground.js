@@ -4,7 +4,7 @@ Object.assign(KINDS, {
 });
 const ICE = 0.18, CHEER = 0.25;
 const CART = { hit: 4, grip: 45, walked: 170, rams: 170, harm: 0.13, shove: 380 };
-const WIND = { warn: 1.6, lasts: 2.2, every: 9, speed: 150, shelter: 100 };
+const WIND = { warn: 1.6, lasts: 2.2, every: 9, speed: 115, shelter: 100 };
 const FALL = { height: 800, r: 66, harm: 20, toFoes: 30, shove: 330, most: 8, warn: 1.35 };
 const ROLL = { speed: 400, warn: 1.6, lasts: 7 };
 

@@ -7,7 +7,7 @@ const SKILLS = {
 const LOOKS = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
 const HABITS = [0, 1, 3, Infinity].flatMap((hits) => ["at", "away"].flatMap((way) => [0.45, 0.8].map((near) => ({ hits, way, near }))));
 const PRACTICE_SECONDS = 4.5, PRACTICE_FOES = [[640, 440], [690, 500], [650, 560], [760, 470]];
-const GIVES_UP = 6, HOLDS_OFF = 5, OWN_HARM = 5;
+const GIVES_UP = 6, HOLDS_OFF = 12, OWN_HARM = 5;
 const EMPTY_ROOM = { name: "Empty", width: 1400, height: 1000, start: { x: 500, y: 500 }, posts: [{ x: 900, y: 420, r: 14 }, { x: 900, y: 500, r: 14 }, { x: 900, y: 580, r: 14 }], drops: [], rocks: [], waves: [], entries: [] };
 const SLAM_GUESS = 112, RUSH_GUESS = 250, CHARGE_GUESS = 600;
 const CELL = 50;
@@ -160,7 +160,28 @@ function fieldTo(world, goal) {
   return { next, cellOf, middle };
 }
 
+const routes = new WeakMap();
 function wayTo(world, hero, goal) {
+  const kept = routes.get(hero);
+  if (kept?.world === world && kept.goal === goal && world.time < kept.until && gap(hero, kept.way) > 15) return kept.way;
+  const way = findWay(world, hero, goal);
+  if (way !== goal) routes.set(hero, { world, goal, way, until: world.time + 0.4 });
+  return way;
+}
+
+function driftOf(world, hero) {
+  const drift = { x: 0, y: 0, soon: 0, angle: 0 };
+  for (const ground of world.place.ground ?? []) {
+    if (ground.kind !== "wind" || !isIn(ground, hero) || world.isSheltered(hero, ground.angle)) continue;
+    const { blow, warn } = world.windAt(ground);
+    if (blow || warn) Object.assign(drift, { soon: 1, angle: ground.angle });
+    drift.x += Math.cos(ground.angle) * WIND.speed * blow;
+    drift.y += Math.sin(ground.angle) * WIND.speed * blow;
+  }
+  return drift;
+}
+
+function findWay(world, hero, goal) {
   if (isClear(world, hero, goal, hero.r)) return goal;
   const { next, cellOf, middle } = fieldTo(world, goal);
   let cell = cellOf(hero), way = null;
@@ -196,10 +217,10 @@ function bestAim(world, hero, foes) {
 }
 
 function steer(world, hero, memory, skill, { goal, want, dangers, foes }) {
-  const speed = hero.walkSpeed * hero.walk * hero.pace;
+  const speed = hero.walkSpeed * hero.walk * hero.pace, drift = skill.sees ? driftOf(world, hero) : { x: 0, y: 0, soon: 0 };
   let best = { score: -Infinity, x: 0, y: 0, danger: 0 };
   for (const look of [null, ...LOOKS]) {
-    const at = (seconds) => (look === null ? hero : { x: hero.x + Math.cos(look) * speed * seconds, y: hero.y + Math.sin(look) * speed * seconds });
+    const at = (seconds) => ({ x: hero.x + ((look === null ? 0 : Math.cos(look) * speed) + drift.x) * seconds, y: hero.y + ((look === null ? 0 : Math.sin(look) * speed) + drift.y) * seconds });
     const soon = at(0.35);
     let danger = 0;
     for (const one of dangers) danger += depthIn(one, at(clamp(one.soon + (one.speed ? gap(one, hero) / one.speed : 0), 0.12, 1.1)), hero.r) * (one.soon < 0.5 ? 1 : 0.7);
@@ -214,6 +235,7 @@ function steer(world, hero, memory, skill, { goal, want, dangers, foes }) {
       }
       if (memory.heading !== null) score += 0.25 * Math.cos(look - memory.heading);
     }
+    if (drift.soon) for (const away of [60, 130, 200]) if (world.overPit({ x: soon.x + Math.cos(drift.angle) * away, y: soon.y + Math.sin(drift.angle) * away })) score -= 2;
     if (skill.sees) {
       const isEdge = [[70, 0], [-70, 0], [0, 70], [0, -70]].some(([x, y]) => world.overPit({ x: soon.x + x, y: soon.y + y }));
       if (isEdge && foes.length) score -= 0.8;

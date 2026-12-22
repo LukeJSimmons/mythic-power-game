@@ -56,7 +56,7 @@ function roofFalls(world, boss, prop) {
 
 addFoe("digger", {
   name: "The Digger", worth: 12, hasHide: true,
-  body: { r: 36, hp: 6000, mass: 4.5, walkSpeed: 75, grip: 1600, hit: 30, windup: 1, rest: 2.6, reach: 0, isBoss: true },
+  body: { r: 36, hp: 7500, mass: 4.5, walkSpeed: 75, grip: 1600, hit: 30, windup: 1, rest: 2.6, reach: 0, isBoss: true },
   arrives: bossStart,
   think(world, boss, target, dt) {
     boss.wish = { x: 0, y: 0 };

@@ -22,7 +22,10 @@ function bossRests(world, boss, seconds) {
   Object.assign(boss, { mood: "wait", warns: [], restsUntil: world.time + seconds });
 }
 
-function wound(world, boss, share, cause) { world.flatly(() => world.hurt(boss, boss.maxHp * share * boss.toughness * Math.sqrt(boss.scale), cause)); }
+function wound(world, boss, whole, cause) {
+  const share = whole / (1 + PARTY.wound * (world.players.length - 1));
+  world.flatly(() => world.hurt(boss, boss.maxHp * share * boss.toughness * Math.sqrt(boss.scale), cause));
+}
 
 function daze(world, boss, seconds, text) {
   bossRests(world, boss, seconds);

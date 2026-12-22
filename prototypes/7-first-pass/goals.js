@@ -1,4 +1,4 @@
-const DEN = { r: 30, hp: 70, mass: 6, walkSpeed: 0, grip: 2600 };
+const DEN = { r: 30, hp: 95, mass: 6, walkSpeed: 0, grip: 2600 };
 addFoe("den", { name: "Den", worth: 0, body: DEN, think() {} });
 const ESCORT = { speed: 62, quiet: 150, r: 135 };
 
