@@ -5,8 +5,13 @@ const plainId = (power) => [power.lawId, power.bendId, power.shapeId, power.reac
 
 class Room {
   constructor({ random = Math.random, saved = {}, save = () => {} } = {}) {
-    Object.assign(this, { random, saved, save, seats: new Map(), world: null, last: null, version: 0, spare: 0, savesAt: 5, seatIds: 0 });
+    Object.assign(this, { random, saved, save, seats: new Map(), town: null, trips: new Map(), spare: new Map(), version: 0, savesAt: 5, seatIds: 0 });
   }
+
+  get world() { return this.trips.values().next().value ?? null; }
+  worldOf(seat) { return seat?.world ?? null; }
+  seatsIn(world) { return [...this.seats.values()].filter((seat) => seat.world === world); }
+  get seatsOut() { return [...this.seats.values()].filter(({ world }) => world && world !== this.town); }
 
   join(name) {
     const clean = String(name ?? "").trim().slice(0, 16) || "Someone";
@@ -16,8 +21,9 @@ class Room {
     for (let i = 2; isTaken(own); i++) own = `${clean} ${i}`;
     const kept = this.saved[own.toLowerCase()], known = kept && findPower(kept.powerId);
     const power = known || this.newPower();
-    const seat = { id: ++this.seatIds, name: own, powerId: power.id, earned: known ? kept.earned : 0, hero: null };
+    const seat = { id: ++this.seatIds, name: own, powerId: power.id, earned: known ? kept.earned : 0, hero: null, world: null, last: null };
     this.seats.set(seat.id, seat);
+    this.enterTown(seat);
     this.keep(seat);
     return seat.id;
   }
@@ -25,7 +31,8 @@ class Room {
   leave(id) {
     const seat = this.seats.get(id);
     if (!seat) return;
-    this.bringHome(seat);
+    this.keep(seat);
+    this.leaveWorld(seat);
     this.seats.delete(id);
     this.changed();
   }
@@ -52,86 +59,125 @@ class Room {
     const seat = this.seats.get(id);
     if (!seat || !message) return;
     if (message.type === "input" && seat.hero) seat.hero.input = cleanInput(message);
-    if (message.type === "go") this.setOut(seat);
+    if (message.type === "go") this.setOut([seat], Object.hasOwn(TRIPS, message.trip) ? message.trip : this.world?.tripId ?? "fort");
     if (message.type === "home") this.bringHome(seat);
-    if (message.type === "fork" && seat.hero) this.choose(seat, message.id);
-    if (message.type === "power" && !seat.hero) this.swap(seat, findPower(message.id));
-    if (message.type === "reroll" && !seat.hero) this.swap(seat, this.newPower());
-    if (message.type === "ally" && this.world && this.seatsOut.length === 1) this.world.setAlly(message.on ? findPower(HELPER) : null);
+    if (message.type === "fork") this.choose(seat, message.id);
+    if (message.type === "power") this.swap(seat, findPower(message.id));
+    if (message.type === "reroll" || (message.type === "offer" && message.offer === REROLL.id && seat.hero?.atSpot === "well")) this.swap(seat, this.newPower());
+    if (message.type === "ally" && seat.world !== this.town && this.seatsIn(seat.world).length === 1) seat.world.setAlly(message.on ? findPower(HELPER) : null);
   }
 
   swap(seat, power) {
-    if (!power) return;
-    if (plainId(power) !== plainId(findPower(seat.powerId))) seat.earned = 0;
-    seat.powerId = power.id;
+    if (!power || seat.world !== this.town) return;
+    if (plainId(power) !== plainId(findPower(seat.powerId))) seat.hero.earned = 0;
+    this.town.setPower(seat.hero, power);
     this.keep(seat);
   }
 
   choose(seat, forkId) {
     const power = findPower(`${plainId(seat.hero.power)}-${forkId}`);
-    if (!power || !this.world.mayPick(seat.hero)) return;
-    this.world.chooseFork(power, seat.hero);
+    if (!power || !seat.world.mayPick(seat.hero)) return;
+    seat.world.chooseFork(power, seat.hero);
     this.keep(seat);
   }
 
-  get seatsOut() { return [...this.seats.values()].filter(({ hero }) => hero); }
-
-  setOut(seat) {
-    if (seat.hero) return;
+  enterTown(seat) {
     const power = findPower(seat.powerId), extra = { seat: seat.id, name: seat.name };
-    if (this.world) {
-      this.world.setAlly(null);
-      seat.hero = this.world.addPlayer(power, { ...extra, earned: seat.earned });
-    } else {
-      this.world = new Trip(power, { earned: seat.earned, random: this.random, ally: power.reaction.needsAlly ? findPower(HELPER) : null });
-      this.spare = 0;
-      seat.hero = Object.assign(this.world.hero, extra);
+    if (this.town) seat.hero = this.town.addPlayer(power, { ...extra, earned: seat.earned });
+    else {
+      this.town = new Town(power, { earned: seat.earned, random: this.random });
+      seat.hero = Object.assign(this.town.hero, extra);
     }
-    this.last = null;
+    seat.world = this.town;
+  }
+
+  leaveWorld(seat) {
+    const { hero, world } = seat;
+    Object.assign(seat, { hero: null, world: null });
+    if (this.seatsIn(world).length) return world.dropPlayer(hero);
+    if (world === this.town) this.town = null;
+    else this.trips.delete(world.tripId);
+    this.spare.delete(world);
+  }
+
+  setOut(seats, tripId) {
+    for (const seat of seats) {
+      if (seat.world !== this.town) continue;
+      this.keep(seat);
+      const power = findPower(seat.powerId), extra = { seat: seat.id, name: seat.name }, underWay = this.trips.get(tripId);
+      this.leaveWorld(seat);
+      if (underWay) {
+        underWay.setAlly(null);
+        Object.assign(seat, { world: underWay, hero: underWay.addPlayer(power, { ...extra, earned: seat.earned }) });
+      } else {
+        const world = new Trip(power, { trip: tripId, earned: seat.earned, random: this.random, ally: seats.length === 1 && power.reaction.needsAlly ? findPower(HELPER) : null });
+        this.trips.set(tripId, world);
+        Object.assign(seat, { world, hero: Object.assign(world.hero, extra) });
+      }
+      seat.last = null;
+    }
     this.changed();
   }
 
   bringHome(seat) {
-    if (!seat.hero) return;
+    if (seat.world === this.town) return void (seat.hero.input = null);
     this.keep(seat);
-    const { hero } = seat;
-    seat.hero = null;
-    if (this.seatsOut.length) this.world.dropPlayer(hero);
-    else this.world = null;
+    this.leaveWorld(seat);
+    seat.last = null;
+    this.enterTown(seat);
     this.changed();
   }
 
   step(passed) {
-    const { world } = this;
-    if (!world) return;
-    const isSlow = world.slowFor > 0;
-    if (isSlow) world.slowFor -= passed;
-    this.spare += passed * (isSlow ? SLOWED : 1);
-    while (this.spare >= STEP && !world.over && !world.done) {
-      this.spare -= STEP;
-      world.step(STEP);
-    }
-    if (world.over || world.done) return this.finish();
+    for (const world of [this.town, ...this.trips.values()]) if (world) this.run(world, passed);
+    if (this.town) this.openGates();
     this.savesAt -= passed;
     if (this.savesAt > 0) return;
     this.savesAt = 5;
     for (const seat of this.seatsOut) this.keep(seat);
   }
 
-  finish() {
-    const { won, place, time } = this.world;
-    this.last = { won, place: place.name, minutes: Math.max(1, Math.round(time / 60)) };
-    for (const seat of this.seatsOut) {
-      this.keep(seat);
-      seat.hero = null;
+  run(world, passed) {
+    const isSlow = world.slowFor > 0;
+    if (isSlow) world.slowFor -= passed;
+    let spare = (this.spare.get(world) ?? 0) + passed * (isSlow ? SLOWED : 1);
+    while (spare >= STEP && !world.over && !world.done && !world.leaving) {
+      spare -= STEP;
+      world.step(STEP);
     }
-    this.world = null;
+    this.spare.set(world, spare);
+    if (world.over || world.done) this.finish(world);
+  }
+
+  openGates() {
+    const { place, players } = this.town;
+    for (const gate of place.gates) gate.isUnderWay = this.trips.has(gate.trip);
+    for (const hero of players) hero.offer = this.offerTo(hero);
+    const leaving = this.town.takeLeaving();
+    if (leaving) this.setOut([...this.seats.values()].filter(({ hero }) => leaving.heroes.includes(hero)), leaving.trip);
+  }
+
+  offerTo(hero) {
+    if (hero.atSpot === "well") return REROLL;
+    return hero.atSpot === "elder" && typeof offerFor === "function" ? offerFor(this.seats.get(hero.seat)) : null;
+  }
+
+  finish(world) {
+    const { won, place, places, tripId, time } = world, seats = this.seatsIn(world);
+    const last = { won, trip: tripId, place: place.name, boss: places.at(-1).boss, minutes: Math.max(1, Math.round(time / 60)) };
+    this.trips.delete(tripId);
+    this.spare.delete(world);
+    for (const seat of seats) {
+      this.keep(seat);
+      seat.last = last;
+      this.enterTown(seat);
+    }
     this.changed();
   }
 
   state() {
-    const seats = [...this.seats.values()].map(({ id, name, powerId, earned, hero }) => ({ id, name, powerId, earned, isOut: Boolean(hero) }));
-    return { type: "room", seats, isOut: Boolean(this.world), last: this.last };
+    const seats = [...this.seats.values()].map(({ id, name, powerId, earned, world, last }) => ({ id, name, powerId, earned, isOut: world !== this.town, trip: world === this.town ? null : world.tripId, last }));
+    return { type: "room", seats, isOut: this.trips.size > 0 };
   }
 }
 
