@@ -13,6 +13,7 @@ function meetRam(id = "weight-steal", options) {
 }
 function clearStage(trip) {
   trip.wave = trip.place.waves.length;
+  if (trip.goal) trip.goal.done = true;
   trip.bodies = trip.bodies.filter(({ isFoe }) => !isFoe);
   wait(trip, 2);
 }
@@ -24,7 +25,7 @@ test("each level costs half as much again as the last", () => {
 
 test("all six levels are reached before the Ram", () => {
   const trip = tripWith("weight-steal");
-  const worth = FORT.slice(0, 3).flatMap(({ waves }) => waves).flatMap(Object.entries).reduce((sum, [kind, many]) => sum + WORTH[kind] * many, 0);
+  const worth = TRIPS.fort.slice(0, 3).flatMap(({ waves }) => waves).flatMap(Object.entries).reduce((sum, [kind, many]) => sum + WORTH[kind] * many, 0);
   assert.equal(trip.rank, 1);
   assert.equal(trip.hero.limit, 1);
   trip.gain(worth);
@@ -62,7 +63,7 @@ test("a hound takes four hits on the path, and two by the courtyard", () => {
     while (hound.hp > 0 && hits < 20) { trip.hurt(hound, HIT.damage, "hit"); hits++; }
     return hits;
   };
-  const before = FORT.slice(0, 2).flatMap(({ waves }) => waves).flatMap(Object.entries).reduce((sum, [kind, many]) => sum + WORTH[kind] * many, 0);
+  const before = TRIPS.fort.slice(0, 2).flatMap(({ waves }) => waves).flatMap(Object.entries).reduce((sum, [kind, many]) => sum + WORTH[kind] * many, 0);
   assert.equal(hitsAt(0), 4);
   assert.ok(hitsAt(before + 10) <= 2);
 });

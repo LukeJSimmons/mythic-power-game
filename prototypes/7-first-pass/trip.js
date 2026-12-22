@@ -3,13 +3,16 @@ const RAM = { speed: 560, brake: 1700, sees: 130, lasts: 1.7, pillar: 60, helper
 const BLAST = { reach: 280, shove: 520, slow: 0.9 };
 const HOVER = { hero: 2.5, foe: 1 };
 
-class Trip extends World {
-  constructor(power, { earned = 0, ...options } = {}) {
-    super(power, { ...options, waves: false, place: FORT[0] });
-    Object.assign(this, { slowFor: 0, stage: 0, wave: 0, cleared: false, won: false, nextWaveAt: 1 });
+class Trip extends Land {
+  constructor(power, { earned = 0, trip = "fort", place = TRIPS[trip][0], ...options } = {}) {
+    super(power, { ...options, waves: false, place });
+    Object.assign(this, { tripId: trip, slowFor: 0, stage: 0, wave: 0, cleared: false, won: false, nextWaveAt: 1 });
     this.earned = earned;
     for (const hero of this.heroes) this.setPower(hero, hero.power);
+    this.furnish();
   }
+
+  get places() { return TRIPS[this.tripId]; }
 
   addPlayer(power, extra) { return super.addPlayer(power, { earned: 0, news: [], ...extra }); }
 
@@ -87,18 +90,19 @@ class Trip extends World {
 
   stepFight() {
     const { waves } = this.place;
-    if (this.foes.length || this.time < this.nextWaveAt) return;
+    if (!this.mayCome() || this.time < this.nextWaveAt) return;
     if (this.wave < waves.length) {
-      const spots = [...this.place.entries].sort((a, b) => gap(this.hero, { x: b[0], y: b[1] }) - gap(this.hero, { x: a[0], y: a[1] }));
+      const spots = [...this.spotsNow()].sort((a, b) => gap(this.hero, { x: b[0], y: b[1] }) - gap(this.hero, { x: a[0], y: a[1] }));
       let turn = 0;
-      for (const [kind, many] of Object.entries(waves[this.wave])) for (let i = 0; i < this.manyOf(kind, many); i++) this.arrive(kind, spots[turn++ % Math.min(4, spots.length)]);
+      for (const [kind, many] of this.waveNow(waves[this.wave])) for (let i = 0; i < this.manyOf(kind, many); i++) this.arrive(kind, spots[turn++ % Math.min(4, spots.length)]);
       this.wave++;
       this.nextWaveAt = this.time + 1.2;
       return;
     }
+    if (this.foes.length || !this.goalMet) return;
     this.cleared = true;
     for (const hero of this.players) hero.told = null;
-    this.fightBonus = this.stage === FORT.length - 2;
+    this.fightBonus = this.stage === this.places.length - 2;
     if (this.place.home) {
       this.won = true;
       this.homeAt = this.time + 2.5;
@@ -114,7 +118,7 @@ class Trip extends World {
   arrive(kind, [x, y]) {
     const foe = this.add(kind, x + (this.random() - 0.5) * 50, y + (this.random() - 0.5) * 50, { restsUntil: this.time + 1, facing: Math.PI });
     if (KINDS[kind].isBoss) foe.hp = foe.maxHp *= 1 + PARTY.boss * (this.players.length - 1);
-    if (kind === "ram") Object.assign(foe, { x: 1080, y: 550, mood: "wait", phase: 0 });
+    if (kind === "ram") Object.assign(foe, { ...this.place.lair, mood: "wait", phase: 0 });
     return foe;
   }
 
@@ -129,7 +133,7 @@ class Trip extends World {
   }
 
   enterStage(stage) {
-    this.setPlace(FORT[stage]);
+    this.setPlace(this.places[stage]);
     const { heroes } = this, { start, rocks } = this.place;
     Object.assign(this, { stage, wave: 0, cleared: false, nextWaveAt: this.time + 1.2, later: [], marks: [], bodies: heroes });
     heroes.forEach((hero, i) => {
@@ -142,6 +146,7 @@ class Trip extends World {
       for (const [law, target] of kept) this.change(hero, law, target, Infinity);
     });
     for (const [x, y] of rocks) this.add("rock", x, y, { home: { x, y } });
+    this.furnish();
   }
 
   chooseFork(power, hero = this.hero) {
