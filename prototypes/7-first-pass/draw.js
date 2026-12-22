@@ -62,7 +62,9 @@ function drawWorld(ctx, world, width, height) {
   for (const one of heroes) for (const [body, count] of one.marked) drawStored(ctx, body, count);
   if (world.training) for (const body of world.bodies) drawState(ctx, body);
   const lastWords = new Map(world.marks.filter(({ type }) => type === "word").map((mark) => [mark.body, mark]));
-  for (const mark of world.marks) if (mark.type !== "word" || lastWords.get(mark.body) === mark) HIGH_MARKS[mark.type]?.(ctx, mark, time, world);
+  const loudness = ({ type, text }) => (type === "number" ? Number(text) || 0 : Infinity);
+  const shown = [...world.marks].sort((a, b) => (loudness(a) === loudness(b) ? 0 : loudness(b) - loudness(a)));
+  for (const mark of shown) if (mark.type !== "word" || lastWords.get(mark.body) === mark) HIGH_MARKS[mark.type]?.(ctx, mark, time, world);
   ctx.restore();
 
   drawAlarm(ctx, hero, width, height, time);

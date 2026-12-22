@@ -243,7 +243,10 @@ function drawNumber(ctx, mark, time, world) {
   const age = ageOf(mark, time), amount = Number(mark.text) || 0, size = clamp(12 + Math.sqrt(amount) * 1.6, 13, 27);
   ctx.globalAlpha = 1 - age ** 3;
   const text = world.training ? `${mark.text} ${CAUSES[mark.cause] ?? ""}` : String(mark.text);
+  const crowd = settled.filter((one) => one.number && Math.abs(one.number.x - mark.x) < 55 && Math.abs(topOf(one.number) - topOf(mark)) < 75).length;
+  if (!world.training && crowd > 1) return void (ctx.globalAlpha = 1);
   const y = settle(mark.x, mark.y * TILT - mark.z - 10 - eased(age) * 24, text.length * size * 0.62, size);
+  settled.at(-1).number = mark;
   label(ctx, text, mark.x, y, mark.foe ? (mark.cause === "tie" ? TONES.power : "#fff") : "#ff9d8c", world.training ? 17 : size);
   ctx.globalAlpha = 1;
 }
