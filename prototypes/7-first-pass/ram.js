@@ -1,4 +1,4 @@
-const RAM = { speed: 560, brake: 1700, sees: 130, lasts: 1.7, pillar: 60, helpers: [0, 2, 3] };
+const RAM = { speed: 560, brake: 1700, sees: 130, lasts: 1.7, pillar: 60, helpers: [{}, { hound: 2 }, { hound: 3 }] };
 
 addFoe("ram", {
   name: "The Ram", worth: 12,
@@ -7,8 +7,7 @@ addFoe("ram", {
 
   think(world, ram, target, dt) {
     ram.wish = { x: 0, y: 0 };
-    const phase = Math.min(2, Math.floor(3 - (ram.hp / ram.maxHp) * 3 + 0.001));
-    if (phase > ram.phase) ramAngers(world, ram, phase);
+    bossPhase(world, ram, RAM.helpers);
     if (ram.mood === "charge") return ramCharges(world, ram, dt);
     if (world.has(ram, "stunned")) {
       ram.mood = "wait";
@@ -25,13 +24,10 @@ addFoe("ram", {
     if (ram.mood !== "charge" || world.speedOf(ram) < 200) return world.hitWall(ram);
     world.jolt = 14;
     world.mark({ type: "pulse", x: post.x, y: post.y, r: 80, tone: "crash", life: 0.5 });
-    if (post.isPillar && ram.scale > 0.75) {
-      world.place.posts.splice(world.place.posts.indexOf(post), 1);
-      (world.broken ??= []).push({ post, at: world.time + 14 });
-    }
+    if (post.isPillar && ram.scale > 0.75) breaks(world, "posts", post);
     Object.assign(ram, { vx: -ram.vx * (0.25 + ram.bounce), vy: -ram.vy * (0.25 + ram.bounce) });
     world.set(ram, "stunned", 2);
-    ramRests(world, ram, 2.2);
+    bossRests(world, ram, 2.2);
     world.set(ram, "crashed", 0.4);
     world.hurt(ram, RAM.pillar * ram.impact, "crash");
     world.announceEvent("crashed", ram);
@@ -44,18 +40,11 @@ addFoe("ram", {
     for (const law of Object.keys(ram.dials)) world.restore(ram, law);
     const { x, y } = [{ x: 1120, y: 550 }, { x: 380, y: 550 }].sort((a, b) => gap(b, world.hero) - gap(a, world.hero))[0];
     Object.assign(ram, { x, y, vx: 0, vy: 0 });
-    ramRests(world, ram, 2);
+    bossRests(world, ram, 2);
     world.set(ram, "stunned", 1);
-    world.hurt(ram, (ram.maxHp / 3) * ram.toughness * Math.sqrt(ram.scale), "pit");
+    wound(world, ram, 1 / 3, "pit");
   },
 });
-
-function ramAngers(world, ram, phase) {
-  ram.phase = phase;
-  world.mark({ type: "word", body: ram, text: "Angry!", tone: "foe", life: 1 });
-  const spots = world.place.entries.filter(([x, y]) => gap({ x, y }, world.hero) > 300);
-  for (let i = 0; i < RAM.helpers[phase]; i++) world.arrive("hound", spots[i % spots.length]);
-}
 
 function ramCharges(world, ram, dt) {
   world.set(ram, "dash", 0.05);
@@ -66,7 +55,7 @@ function ramCharges(world, ram, dt) {
     const grip = RAM.brake * ram.hold * dt * (world.has(ram, "swept") ? 0.35 : 1) * (ram.z > 6 ? 0.1 : 1);
     const share = Math.max(0, 1 - grip / (speed || 1));
     Object.assign(ram, { vx: ram.vx * share, vy: ram.vy * share });
-    if (speed < 60 || world.time > ram.chargeEnds + 1.2) ramRests(world, ram, KINDS.ram.rest - ram.phase * 0.55);
+    if (speed < 60 || world.time > ram.chargeEnds + 1.2) bossRests(world, ram, KINDS.ram.rest - ram.phase * 0.55);
   } else {
     const ahead = { x: Math.cos(ram.facing), y: Math.sin(ram.facing) };
     const along = ram.vx * ahead.x + ram.vy * ahead.y, across = ram.vy * ahead.x - ram.vx * ahead.y;
@@ -87,9 +76,4 @@ function ramCharges(world, ram, dt) {
     world.push(hero, angleTo(ram, hero), 420 * Math.sqrt(hero.mass));
     world.jolt = 12;
   }
-}
-
-function ramRests(world, ram, seconds) {
-  world.set(ram, "dash", 0);
-  Object.assign(ram, { mood: "wait", restsUntil: world.time + seconds });
 }

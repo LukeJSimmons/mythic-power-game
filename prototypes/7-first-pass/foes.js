@@ -53,7 +53,7 @@ addFoe("hound", {
 });
 
 addFoe("archer", {
-  name: "Archer", worth: 1,
+  name: "Archer", worth: 1, staysBack: true,
   body: { r: 15, hp: 22, mass: 0.8, walkSpeed: 115, grip: 700, hit: 8, windup: 0.6, rest: 2.1, reach: 330, ranged: true },
   think(world, foe, target, dt) {
     const away = gap(foe, target);
@@ -100,5 +100,138 @@ addFoe("brute", {
     const away = gap(foe, target) - foe.r - target.r;
     if (world.time > (foe.restsUntil ?? 0) && away < SLAM.reach * 0.6) foe.windupLeft = foe.windup;
     else if (away > 8) world.foeWalks(foe, foe.facing);
+  },
+});
+
+const SHIELD = { arc: 1.15, turn: 1.7, nudge: 0.15, bash: 400, lasts: 0.26, hit: 15, shove: 330, near: 62, ward: 480, front: 75 };
+const HURLER = { flees: 250, keeps: 400, far: 500, seconds: 1.25, r: 70, hit: 21 };
+const DRUM = { beat: 560, pace: 1.25, rests: 0.6, flees: 300, keeps: 400 };
+const BURROW = { pace: 2, longest: 3.2, warns: 0.8, r: 66, hit: 19, shove: 340, up: 290, dazed: 1, dug: 2.2 };
+
+const turnTo = (body, angle, most) => { body.facing += clamp(Math.atan2(Math.sin(angle - body.facing), Math.cos(angle - body.facing)), -most, most); };
+const isShaken = (world, foe) => foe.z > 12 || foe.ghost || world.has(foe, "pushed") || world.has(foe, "swept") || world.has(foe, "crashed");
+const isGuarding = (world, foe) => foe.kind === "shield" && !foe.dummy && foe.scale > 0.75 && !isShaken(world, foe) && !world.has(foe, "lunging");
+
+addFoe("shield", {
+  name: "Shield", worth: 2,
+  body: { r: 19, hp: 46, mass: 1.6, walkSpeed: 110, grip: 700, hit: 15, windup: 0.5, rest: 1.7, reach: 62, lunge: 400 },
+  watch(world, foe) { foe.mood = isGuarding(world, foe) ? "guard" : "open"; },
+  blocks: (world, foe, from) => isGuarding(world, foe) && turnFrom(from, foe.facing) < SHIELD.arc,
+  think(world, foe, target, dt) {
+    if (world.has(foe, "lunging")) {
+      if (foe.bitten || foe.ghost || target.ghost || target.z > 40 || gap(foe, target) > foe.r + target.r + 8) return;
+      foe.bitten = true;
+      world.hurt(target, SHIELD.hit * foe.scale, "shot");
+      world.push(target, foe.facing, SHIELD.shove * Math.sqrt(target.mass));
+      return;
+    }
+    if (foe.windupLeft > 0) {
+      foe.windupLeft -= dt;
+      if (foe.windupLeft > 0) return;
+      Object.assign(foe, { vx: Math.cos(foe.facing) * SHIELD.bash, vy: Math.sin(foe.facing) * SHIELD.bash, bitten: false, restsUntil: world.time + foe.rest });
+      world.set(foe, "lunging", SHIELD.lasts);
+      return;
+    }
+    turnTo(foe, angleTo(foe, target), SHIELD.turn * foe.pace * dt);
+    const away = gap(foe, target) - foe.r - target.r;
+    if (world.time > (foe.restsUntil ?? 0) && away < SHIELD.near && turnFrom(foe.facing, angleTo(foe, target)) < 0.4) {
+      foe.windupLeft = foe.windup;
+      return;
+    }
+    const wards = world.foes.filter((one) => FOES[one.kind]?.staysBack && !one.gone && gap(one, foe) < SHIELD.ward);
+    const wall = world.foes.filter((one) => one.kind === "shield" && !one.gone), place = wall.indexOf(foe);
+    const ward = wards[place % wards.length];
+    const way = ward && angleTo(ward, target);
+    const spot = ward && away > 130 ? ahead(ward, way, SHIELD.front, [0, 46, -46][Math.floor(place / wards.length) % 3]) : target;
+    if (gap(foe, spot) > (spot === target ? foe.r + target.r + 20 : 12)) world.foeWalks(foe, angleTo(foe, spot));
+  },
+});
+
+addFoe("hurler", {
+  name: "Hurler", worth: 2, staysBack: true,
+  body: { r: 21, hp: 40, mass: 1.6, walkSpeed: 85, grip: 600, hit: 21, windup: 0.6, rest: 2.7, reach: 500, ranged: true },
+  think(world, foe, target, dt) {
+    foe.facing = angleTo(foe, target);
+    const away = gap(foe, target);
+    if (foe.windupLeft > 0) {
+      foe.windupLeft -= dt;
+      if (foe.windupLeft > 0) return;
+      foe.restsUntil = world.time + foe.rest * (0.85 + world.random() * 0.3);
+      const lead = HURLER.seconds * 0.35 * target.pace;
+      sendRock(world, foe, { x: target.x + target.vx * lead, y: target.y + target.vy * lead }, { seconds: HURLER.seconds, r: HURLER.r, harm: HURLER.hit });
+      return;
+    }
+    if (world.time > (foe.restsUntil ?? 0) && away < HURLER.far) foe.windupLeft = foe.windup;
+    else if (away < HURLER.flees) world.foeWalks(foe, foe.facing + Math.PI);
+    else if (away > HURLER.keeps) world.foeWalks(foe, foe.facing);
+  },
+});
+
+const canHearDrum = (drummer, foe) => foe !== drummer && !foe.isBoss && !foe.dummy && foe.kind !== "drummer" && foe.kind !== "den" && gap(drummer, foe) < DRUM.beat;
+
+addFoe("drummer", {
+  name: "Drummer", worth: 2, staysBack: true,
+  body: { r: 16, hp: 30, mass: 0.9, walkSpeed: 125, grip: 700, hit: 1, windup: 0.5, rest: 1, reach: 0, ranged: true },
+  watch(world, foe) {
+    const hears = world.foes.some((one) => !one.gone && canHearDrum(foe, one));
+    Object.assign(foe, { mood: foe.dummy || !hears ? "lost" : isShaken(world, foe) ? "hushed" : "drum", beat: DRUM.beat });
+  },
+  think(world, foe, target) {
+    foe.facing = angleTo(foe, target);
+    if (foe.mood === "lost") return;
+    const away = gap(foe, target);
+    if (away < DRUM.flees) world.foeWalks(foe, foe.facing + Math.PI);
+    else if (away > DRUM.keeps) world.foeWalks(foe, foe.facing);
+  },
+});
+
+function stepDrums(world, dt) {
+  const drummers = world.foes.filter(({ kind, mood }) => kind === "drummer" && mood === "drum");
+  for (const foe of world.foes) {
+    const isDrummed = drummers.some((drummer) => canHearDrum(drummer, foe));
+    if (isDrummed !== Boolean(foe.drummed)) foe.drummed = isDrummed;
+    if (isDrummed && foe.restsUntil > world.time) foe.restsUntil -= dt * DRUM.rests;
+  }
+}
+
+const BURROWER = {
+  up(world, foe, target) {
+    foe.facing = angleTo(foe, target);
+    if (world.time < (foe.restsUntil ?? 0)) return;
+    Object.assign(foe, { mood: "dive", until: world.time + 0.45 });
+  },
+  dive(world, foe) {
+    if (world.time < foe.until) return;
+    world.mark({ type: "dust", x: foe.x, y: foe.y, r: foe.r * 1.5, life: 0.6 });
+    Object.assign(foe, { mood: "under", under: true, until: world.time + BURROW.longest });
+  },
+  under(world, foe, target) {
+    foe.facing = angleTo(foe, target);
+    if (gap(foe, target) > 24 && world.time < foe.until) return world.foeWalks(foe, foe.facing, BURROW.pace);
+    world.climbOut(foe);
+    Object.assign(foe, { mood: "rise", vx: 0, vy: 0, warns: [circleAt(world, foe, BURROW.r * foe.scale, BURROW.warns)] });
+  },
+  rise(world, foe) {
+    const [circle] = foe.warns;
+    Object.assign(foe, { x: circle.x, y: circle.y, vx: 0, vy: 0 });
+    if (world.time < circle.at) return;
+    surface(world, foe, foe.rest);
+    world.mark({ type: "pulse", ...circle, tone: "foe", life: 0.4 });
+    strikesCircle(world, circle, BURROW.hit * foe.scale, BURROW.shove, (hero) => { hero.vz = Math.max(hero.vz, 260); });
+  },
+};
+
+function surface(world, foe, seconds) {
+  Object.assign(foe, { mood: "up", under: false, ghost: false, warns: [], z: 1, vz: BURROW.up * 0.7, restsUntil: world.time + seconds });
+}
+
+addFoe("burrower", {
+  name: "Burrower", worth: 2,
+  body: { r: 17, hp: 34, mass: 1.1, walkSpeed: 140, grip: 1400, hit: 19, windup: 0.45, rest: 2.1, reach: 0 },
+  arrives: () => ({ mood: "up", warns: [] }),
+  think(world, foe, target) { BURROWER[(foe.mood ??= "up")](world, foe, target); },
+  digOut(world, foe) {
+    surface(world, foe, BURROW.dug);
+    world.mark({ type: "word", body: foe, text: "Dug up!", tone: "react", life: 0.9 });
   },
 });
