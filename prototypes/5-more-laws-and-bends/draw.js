@@ -1,0 +1,256 @@
+const TILT = 0.72;
+const COLORS = { hero: "#f4efe2", ally: "#8fd0a5", hound: "#c4574d", archer: "#c98a3c", brute: "#8e4470", rock: "#8b8f94", shot: "#ffd37a" };
+const TONES = { foe: "#ff6b57", shock: "#ffe2a0", crash: "#ffffff", power: "#79d7ff", miss: "#aab2bd", low: "#62c6ff", high: "#ff9a3d", react: "#ffe14d" };
+const LOW = "#62c6ff", HIGH = "#ff9a3d";
+
+function drawWorld(ctx, world, width, height) {
+  const zoom = Math.max(0.5, Math.min(1.25, width / 980, height / 620));
+  const { hero } = world;
+  const span = { x: width / 2 / zoom, y: height / 2 / zoom / TILT };
+  const center = (at, half, size) => (half * 2 > size + 120 ? size / 2 : clamp(at, half - 60, size - half + 60));
+  const camera = { x: center(hero.x, span.x, ARENA.width), y: center(hero.y, span.y, ARENA.height) };
+  camera.toWorld = ({ x, y }) => ({ x: camera.x + (x - width / 2) / zoom, y: camera.y + (y - height / 2) / zoom / TILT });
+
+  ctx.fillStyle = "#14171c";
+  ctx.fillRect(0, 0, width, height);
+  ctx.save();
+  ctx.translate(width / 2, height / 2);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-camera.x, -camera.y * TILT);
+  if (!calmMotion.matches) ctx.translate(Math.sin(world.time * 90) * world.jolt, Math.cos(world.time * 77) * world.jolt);
+  drawGround(ctx);
+  for (const one of world.heroes) for (const circle of one.circles) drawCircle(ctx, circle, one.power.law, world.time);
+  for (const body of world.bodies) drawField(ctx, body, world.time);
+  for (const mark of world.marks) if (["pulse", "area"].includes(mark.type)) drawMark(ctx, mark, world.time);
+  for (const body of world.bodies) oval(ctx, body.x, body.y, body.r * (1 - Math.min(0.4, body.z / 400)), "#0008");
+  for (const body of world.bodies) if (body.z > 12) line(ctx, "#fff4", 1.5, [body.x, body.y * TILT], [body.x, topOf(body)], [3, 5]);
+  for (const one of world.heroes) for (const { body } of one.ties) line(ctx, "#79d7ff", 3, [one.x, middle(one)], [body.x, middle(body)]);
+  const standing = [...world.bodies, ...ARENA.posts.map((post) => ({ ...post, post: true }))].sort((a, b) => a.y - b.y);
+  for (const body of standing) body.post ? drawPost(ctx, body) : drawBody(ctx, body, world);
+  for (const mark of world.marks) {
+    if (mark.type === "number") drawNumber(ctx, mark, world.time);
+    if (mark.type === "word") drawWord(ctx, mark, world.time);
+    if (mark.type === "flow") drawFlow(ctx, mark, world.time);
+    if (mark.type === "lob") drawLob(ctx, mark, world.time);
+  }
+  for (const one of world.heroes) for (const [body, count] of one.marked) drawMarks(ctx, body, count);
+  drawReach(ctx, world);
+  ctx.restore();
+  return camera;
+}
+
+const calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+function drawFlow(ctx, { from, to, tone, born, life }, time) {
+  const age = (time - born) / life;
+  ctx.fillStyle = TONES[tone];
+  for (let i = 0; i < 7; i++) {
+    const along = clamp(age * 1.5 - i * 0.08, 0, 1);
+    if (along === 0 || along === 1) continue;
+    ctx.beginPath();
+    ctx.arc(from.x + (to.x - from.x) * along, middle(from) + (middle(to) - middle(from)) * along - Math.sin(along * Math.PI) * 24, 6 - i * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawWord(ctx, { body, text, high, tone, born, life }, time) {
+  const age = (time - born) / life;
+  ctx.globalAlpha = 1 - age ** 3;
+  ctx.font = "800 18px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = "#14171c";
+  ctx.fillStyle = tone ? TONES[tone] : high ? HIGH : LOW;
+  const y = middle(body) - body.r - (tone ? 36 : 18) - age * 12;
+  ctx.strokeText(text, body.x, y);
+  ctx.fillText(text, body.x, y);
+  ctx.globalAlpha = 1;
+}
+
+function outline(ctx, points) {
+  ctx.beginPath();
+  for (const { x, y } of points) ctx.lineTo(x, y * TILT);
+  ctx.closePath();
+}
+
+function drawReach(ctx, world) {
+  const { hero, aim = hero.facing, distance = 200 } = world;
+  outline(ctx, world.areaOf(hero, aim, distance).points);
+  ctx.strokeStyle = "#79d7ff70";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+}
+
+function drawLob(ctx, { from, to, born, life }, time) {
+  const along = clamp((time - born) / life, 0, 1);
+  ctx.beginPath();
+  ctx.arc(from.x + (to.x - from.x) * along, (from.y + (to.y - from.y) * along) * TILT - from.z * (1 - along) - 16 - Math.sin(along * Math.PI) * 90, 9, 0, Math.PI * 2);
+  ctx.fillStyle = TONES.power;
+  ctx.fill();
+}
+
+function drawCircle(ctx, { x, y, r, level, until }, law, time) {
+  const tone = level > 0 ? HIGH : LOW;
+  ctx.globalAlpha = Math.min(1, (until - time) / 2);
+  oval(ctx, x, y, r, `${tone}30`, tone, 4);
+  ctx.font = "800 15px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = tone;
+  ctx.fillText(level > 0 ? law.high : law.low, x, (y + r) * TILT + 18);
+  ctx.globalAlpha = 1;
+}
+
+function drawField(ctx, { x, y, r, pull, scale }, time) {
+  if (Math.abs(pull) < 0.4) return;
+  const reach = FIELD.reach * Math.sqrt(scale) * 0.75;
+  for (const offset of [0, 1 / 3, 2 / 3]) {
+    const out = (time * 0.9 + offset) % 1, along = pull > 0 ? 1 - out : out;
+    ctx.globalAlpha = Math.sin(out * Math.PI) * 0.4 * Math.min(1, Math.abs(pull));
+    oval(ctx, x, y, r + (reach - r) * along, null, pull > 0 ? HIGH : LOW, 3);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawMarks(ctx, body, count) {
+  for (let i = 0; i < count; i++) {
+    ctx.beginPath();
+    ctx.arc(body.x + (i - (count - 1) / 2) * 17, topOf(body) + 10, 4 + count * 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = TONES.power;
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#14171c";
+    ctx.stroke();
+  }
+}
+
+const topOf = (body) => body.y * TILT - body.z;
+const middle = (body) => topOf(body) - body.r * 0.8;
+
+function oval(ctx, x, y, r, fill, edge, width = 3) {
+  ctx.beginPath();
+  ctx.ellipse(x, y * TILT, Math.max(0, r), Math.max(0, r * TILT), 0, 0, Math.PI * 2);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = width; ctx.stroke(); }
+}
+
+function line(ctx, color, width, from, to, dash = []) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.setLineDash(dash);
+  ctx.beginPath();
+  ctx.moveTo(...from);
+  ctx.lineTo(...to);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawGround(ctx) {
+  ctx.fillStyle = "#3b4a45";
+  ctx.fillRect(0, 0, ARENA.width, ARENA.height * TILT);
+  for (let x = 100; x < ARENA.width; x += 100) line(ctx, "#43534e", 1, [x, 0], [x, ARENA.height * TILT]);
+  for (let y = 100; y < ARENA.height; y += 100) line(ctx, "#43534e", 1, [0, y * TILT], [ARENA.width, y * TILT]);
+  oval(ctx, ARENA.pit.x, ARENA.pit.y, ARENA.pit.r, "#0b0d10", "#26302d", 6);
+}
+
+function drawPost(ctx, post) {
+  ctx.fillStyle = "#6b5a45";
+  ctx.fillRect(post.x - post.r, post.y * TILT - 38, post.r * 2, 38);
+  oval(ctx, post.x, post.y - 38 / TILT, post.r, "#8a7559");
+}
+
+function drawMark(ctx, mark, time) {
+  const age = (time - mark.born) / mark.life;
+  ctx.globalAlpha = (1 - age) * 0.75;
+  if (mark.type === "pulse") oval(ctx, mark.x, mark.y, mark.r * (0.4 + 0.6 * Math.sqrt(age)), null, TONES[mark.tone], 6);
+  if (mark.type === "area") {
+    outline(ctx, mark.points);
+    ctx.fillStyle = TONES[mark.tone];
+    ctx.globalAlpha *= 0.55;
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawNumber(ctx, mark, time) {
+  const age = (time - mark.born) / mark.life;
+  ctx.globalAlpha = 1 - age * age;
+  ctx.font = "700 17px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#14171c";
+  ctx.fillStyle = mark.foe ? (mark.cause === "tie" ? "#79d7ff" : "#fff") : "#ff8d7a";
+  const y = mark.y * TILT - mark.z - 10 - age * 26;
+  ctx.strokeText(mark.text, mark.x, y);
+  ctx.fillText(mark.text, mark.x, y);
+  ctx.globalAlpha = 1;
+}
+
+function drawBody(ctx, body, world) {
+  const { x, r } = body, y = middle(body);
+  const strongest = Object.values(body.dials).reduce((most, { level }) => (Math.abs(level) > Math.abs(most) ? level : most), 0);
+  const kick = body.isFoe && body.z > 12 ? Math.sin(world.time * 22 + body.x) * 0.25 : 0;
+  const swift = Math.hypot(body.vx, body.vy) * body.pace;
+  if (body.pace > 1.3 && swift > 150) for (const back of [0.03, 0.06, 0.09]) {
+    ctx.globalAlpha = 0.3 - back * 2;
+    ctx.beginPath();
+    ctx.arc(x - body.vx * body.pace * back, y - body.vy * body.pace * back * TILT, r, 0, Math.PI * 2);
+    ctx.fillStyle = HIGH;
+    ctx.fill();
+  }
+  const heavy = clamp((body.gravity - 1) / 1.6, 0, 1);
+  if (heavy > 0.2 && body.z < 6) for (const turn of [0.3, 1.5, 2.6, 3.7, 4.9])
+    line(ctx, "#14171c", 4 * heavy, [x + Math.cos(turn) * r, body.y * TILT + Math.sin(turn) * r * TILT],
+      [x + Math.cos(turn) * r * (1 + heavy), body.y * TILT + Math.sin(turn) * r * TILT * (1 + heavy)]);
+  ctx.save();
+  ctx.translate(x, y + heavy * r * 0.25);
+  ctx.rotate(kick);
+  const springy = clamp((body.bounce - 0.6) / 0.7, 0, 1) * Math.sin(world.time * 16 + body.x) * 0.16;
+  const limp = clamp((0.25 - body.bounce) / 0.25, 0, 1) * 0.2;
+  ctx.scale(1 + heavy * 0.22 + springy + limp, 1 - heavy * 0.22 - springy - limp);
+  ctx.globalAlpha = body.down || body.ghost ? 0.35 : 1;
+  ctx.beginPath();
+  if (body.kind === "rock") for (const turn of [0, 1, 2, 3, 4, 5]) ctx.lineTo(Math.cos(turn + 0.3) * r, Math.sin(turn + 0.3) * r);
+  else ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.fillStyle = world.has(body, "hurt") ? "#fff" : body === world.ally ? COLORS.ally : COLORS[body.kind];
+  ctx.fill();
+  ctx.lineWidth = Math.abs(strongest) > 0.3 ? 5 : 2.5;
+  ctx.strokeStyle = strongest > 0.3 ? HIGH : strongest < -0.3 ? LOW : "#14171c";
+  if (body.ghost) ctx.setLineDash([6, 5]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (body.toughness > 1.3) {
+    ctx.beginPath();
+    ctx.rect(-r - 6, -r - 6, r * 2 + 12, r * 2 + 12);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#c9ced6";
+    ctx.stroke();
+  }
+  if (body.isFoe || body.kind === "hero") {
+    const lookX = Math.cos(body.facing) * r * 0.45, lookY = Math.sin(body.facing) * r * 0.4;
+    ctx.fillStyle = "#14171c";
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(lookX - Math.sin(body.facing) * side * r * 0.3, lookY + Math.cos(body.facing) * side * r * 0.25, r * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+  if (body.windupLeft > 0) oval(ctx, x, body.y, r + 9, null, "#ff6b57", 4);
+  if (Number.isFinite(body.hp) && body.hp < body.maxHp && !body.down) {
+    ctx.fillStyle = "#14171c";
+    ctx.fillRect(x - 18, y - r - 11, 36, 5);
+    ctx.fillStyle = body.isFoe ? "#ff6b57" : "#9be28f";
+    ctx.fillRect(x - 18, y - r - 11, 36 * (body.hp / body.maxHp), 5);
+  }
+  if (body.kind === "hero") drawDial(ctx, x + r + 12, y, body.dials[body.law]?.level ?? 0);
+}
+
+function drawDial(ctx, x, y, level) {
+  ctx.fillStyle = "#14171ccc";
+  ctx.fillRect(x - 4, y - 24, 8, 48);
+  ctx.fillStyle = level > 0 ? HIGH : LOW;
+  ctx.fillRect(x - 3, y, 6, clamp(-level, -2, 2) * 11.5);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(x - 6, y - 1, 12, 2);
+}

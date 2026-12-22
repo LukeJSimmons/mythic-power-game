@@ -1,6 +1,58 @@
 # Ideas for the next version
 
-Proposed by Claude on 22 December 2026. None is built, and Luke hasn't chosen one. He will explore them in another session.
+## Chosen: laws and bends
+
+Luke played all nine powers on 22 December 2026 and loves this direction. `prototypes/4-laws-and-bends` is frozen; expansion happens in `prototypes/5-more-laws-and-bends`. Luke approves every law, bend or other part before it is added.
+
+A **law** is a number everything in the world already has, such as weight, size or speed. A **bend** is one player's relationship with their law. Each player has one law and one bend. Version 5 adds a **shape**: where their hits land.
+
+Example: Steal + weight is "What I hit loses its weight, and I gain it." Foes float off, you grow heavy, and spending it drops them all.
+
+A status effect only does what someone wrote for it. Change a number everything has, and the physics works out the rest. A law never mentions a bend, and a bend only ever says "my law".
+
+| | In version 4 | Added in version 5 | Left out for now |
+|---|---|---|---|
+| Laws | Weight, size, speed | Pull, bounce, solidity | Time (too close to speed) |
+| Bends | Steal, bind, tide | Store, place, spread | Trade (too close to steal), nearness |
+| Shapes | Cone | Ring, line, throw | |
+| Reactions | | Struck, fall, impact, ally, or none (hits faster) | |
+
+A **reaction** makes your hit go off by itself when something happens. It can't directly set off another, and takes a second to recharge. Luke chose these as a starting point and likes how they look so far.
+
+Claude's choice, not yet confirmed by Luke: stored marks make foes low, then snap them high.
+
+Decided by Luke:
+
+- One law per player.
+- Laws are rules of the physical world, not status effects.
+- Every law must be at least partly visible.
+- The view is tilted from above, with height, so things can float and slam.
+- Players must not start alike and grow apart, because two people could then make the same choices and end up the same.
+- Bends need the most discussion and are expected to change. Nine powers was a start.
+
+Changed after Luke first played it: there is one attack, and every hit bends the law. A separate plain swing made the power look broken, because "what I hit" didn't include swings. Luke loved the merge.
+
+Still open: whether bends differ enough within one law, how a power grows, how reactions fit, and whether time and speed feel different.
+
+### Rejected on the way
+
+| Idea | Why |
+|---|---|
+| Hidden Heart, Spirit Beast, Vows, Constellations, Offerings | Themes, when Luke wanted the underlying systems |
+| Everyone starts with the same rule and edits it | Matching choices would give matching powers |
+| Heat, cold, charge, weight and rot as things you put on people | Status effects, not laws of the world |
+| Grip as a law | Hard to see, and speed covers most of it |
+| A bend that "does the opposite" | Someone must decide the opposite of each law |
+
+### Research worth keeping
+
+- Noita's spells change one shared shot, not each other: https://noita.wiki.gg/wiki/Expert_Guide:_Draw
+- A million unique things don't matter if nobody can tell them apart (Kate Compton): https://gamedeveloper.com/design/practical-procedural-generation-for-everyone-
+- Bots can search for options that play differently, not just the strongest: https://ar5iv.labs.arxiv.org/html/1904.10656
+
+## Earlier ideas
+
+Proposed by Claude on 22 December 2026. None is built.
 
 The test for any idea: a new part must work with every existing part without either knowing the other exists. See `LEARNINGS.md` for why.
 

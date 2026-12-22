@@ -9,8 +9,9 @@ Updated 22 December 2026. The goal hasn't changed: a mythic, top-down co-op acti
 | 1. Many random parts | Seven parts rolled separately | Confusing; parts felt unrelated to each other |
 | 2. Element + behaviour | 6 x 4 = 24 powers across three buttons | Behaviours felt "the exact same", and elements were similar |
 | 3. Thing + rule + reaction | 3 x 2 x 4 = 24 powers | "Not bad", a good prototype, but too much has to be decided and interpreted by hand to reach millions |
+| 4. Laws and bends | 3 x 3 = 9 powers: a law of the world (weight, size, speed) and how you bend it (steal, bind, tide) | "Absolutely love this direction": the physics, the feel, different playstyles, and it's clear what's going on |
 
-All three are saved in `prototypes/`.
+All are saved in `prototypes/`.
 
 ## Luke's requirements for the next idea
 
@@ -30,6 +31,10 @@ All three are saved in `prototypes/`.
 5. **Reactions scaled best.** They named a moment and fired whatever the power already did, so they needed no work per power. But they changed the bots' results little, and some rarely fired.
 6. **A cost built into the power beat a shared meter.** The shared meter made everyone play alike.
 7. **Test sameness, not only strength.** Playing several bot strategies against every power showed when two powers wanted the same play. Bots can't judge fun, and Claude wrote both sides.
+8. **Physics does the pairing.** A law changes a number every body has, and a bend only says "my law". A fourth law and bend were added in a test with nothing else changed.
+9. **One attack that carries the effect beats a swing plus a power.** Luke loved the merge. With them apart, he hit foes, saw nothing and thought it was broken.
+10. **Changing you and your foes equally looks like nothing.** Bind size and bind speed felt empty until ties also shared pushes and swelling bodies shoved their neighbours.
+11. **Every law needs its own way to hurt.** Some version 5 powers felt like they couldn't attack: ghosts can't be hurt, limp foes were never thrown, slow foes just stood there. The fixes went into the laws' physics, so every bend gained at once.
 
 ## The test for the next idea
 

@@ -1,0 +1,48 @@
+const around = (x, y, r) => Array.from({ length: 24 }, (_, i) => ({ x: x + Math.cos((i * Math.PI) / 12) * r, y: y + Math.sin((i * Math.PI) / 12) * r }));
+const ahead = ({ x, y }, angle, along, across = 0) => ({
+  x: x + Math.cos(angle) * along - Math.sin(angle) * across,
+  y: y + Math.sin(angle) * along + Math.cos(angle) * across,
+});
+
+const SHAPES = {
+  cone: {
+    name: "Cone", text: "My hits fan out in front of me.",
+    area(from, angle, distance, scale) {
+      const reach = 150 * scale;
+      const edge = Array.from({ length: 9 }, (_, i) => ahead(from, angle + (i - 4) * 0.2, reach));
+      return { center: ahead(from, angle, reach * 0.65), origin: from, points: [ahead(from, angle, -24), ...edge] };
+    },
+  },
+  ring: {
+    name: "Ring", text: "My hits strike everything around me.",
+    area(from, angle, distance, scale) {
+      return { center: from, origin: from, points: around(from.x, from.y, 118 * scale) };
+    },
+  },
+  line: {
+    name: "Line", text: "My hits run far in a narrow line.",
+    area(from, angle, distance, scale) {
+      const reach = 330 * scale, half = 20 * scale;
+      return { center: ahead(from, angle, Math.min(distance, reach)), origin: from, points: [ahead(from, angle, 0, -half), ahead(from, angle, reach, -half), ahead(from, angle, reach, half), ahead(from, angle, 0, half)] };
+    },
+  },
+  throw: {
+    name: "Throw", text: "My hits land wherever I aim, a moment later.", delay: 0.32,
+    area(from, angle, distance, scale) {
+      const center = ahead(from, angle, Math.min(360, Math.max(40, distance)));
+      return { center, origin: center, points: around(center.x, center.y, 78 * scale) };
+    },
+  },
+};
+
+function covers({ points }, { x, y, r }) {
+  let inside = false, nearest = Infinity;
+  points.forEach((a, i) => {
+    const b = points[(i + 1) % points.length];
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+    const long = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1;
+    const along = Math.min(1, Math.max(0, ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / long));
+    nearest = Math.min(nearest, Math.hypot(x - a.x - (b.x - a.x) * along, y - a.y - (b.y - a.y) * along));
+  });
+  return inside || nearest < r;
+}
