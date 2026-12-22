@@ -14,10 +14,6 @@ const PRACTICE = [
 ];
 const KINDS = {
   hero: { r: 16, hp: 100, mass: 1, walkSpeed: 225, grip: 1500 },
-  hound: { r: 15, hp: 28, mass: 1, walkSpeed: 165, grip: 700, hit: 7, windup: 0.4, rest: 1.2, reach: 60, lunge: 430 },
-  archer: { r: 15, hp: 22, mass: 0.8, walkSpeed: 115, grip: 700, hit: 8, windup: 0.6, rest: 2.1, reach: 330, ranged: true },
-  brute: { r: 27, hp: 110, mass: 2.4, walkSpeed: 90, grip: 500, hit: 18, windup: 0.75, rest: 1.5, reach: 34 },
-  ram: { r: 38, hp: 5200, mass: 5, walkSpeed: 60, grip: 900, hit: 32, windup: 1, rest: 1.5, reach: 0, isBoss: true },
   rock: { r: 21, hp: Infinity, mass: 1.8, walkSpeed: 0, grip: 110 },
   shot: { r: 6, hp: Infinity, mass: 0.2, walkSpeed: 0, grip: 0 },
 };
@@ -619,7 +615,7 @@ class World {
     const [big, small] = a.r > b.r ? [a, b] : [b, a];
     const ratio = big.r / small.r;
     if (ratio < 1.85 || big.kind === small.kind && big.kind === "hero" || this.has(small, "crushed") || big.down) return;
-    if (big.kind === "ram" && big.scale < 1.05) return;
+    if (big.isBoss && big.scale < 1.05) return;
     if (big.kind === "rock" && this.speedOf(big) < 40) return;
     this.set(small, "crushed", 0.4);
     this.hurt(small, Math.min(30, ratio * (small.kind === "hero" ? 2.5 : 6)), "crush");
