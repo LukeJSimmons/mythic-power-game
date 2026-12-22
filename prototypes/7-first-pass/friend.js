@@ -16,8 +16,7 @@ socket.addEventListener("message", ({ data }) => {
   me = message.me;
   if (mirror) mirror.seat = me;
   const seat = message.seats?.find(({ id }) => id === me);
-  if (!seat?.isOut) mirror = null;
-  if (seat && !seat.isOut && message.isOut) send({ type: "go" });
+  if (!seat) mirror = null;
 });
 socket.addEventListener("error", (event) => { console.error("Can't reach the game.", event.message); process.exit(1); });
 setInterval(() => {
@@ -25,8 +24,8 @@ setInterval(() => {
   mirror.glide(1 / 30);
   const { world } = mirror, { hero } = world, { gate } = world.place;
   if (world.mayChoose && !hero.power.fork) send({ type: "fork", id: forksOf(hero.power.bendId)[0] });
-  const way = gate ? angleTo(hero, gate) : 0;
-  send({ type: "input", ...(world.cleared ? { x: Math.cos(way), y: Math.sin(way), aim: way, distance: 100 } : playBot(world, hero, true)) });
+  const way = gate ? world.wayFor(hero, gate) : 0;
+  send({ type: "input", ...(world.isTown ? walkTown(world, hero) : world.cleared ? { x: Math.cos(way), y: Math.sin(way), aim: way, distance: 100 } : playBot(world, hero, true)) });
 }, 1000 / 30);
 setTimeout(() => {
   console.log(`${name}: ${news} updates, ${Math.round(heard / Number(seconds) / 1000)} KB a second`);
