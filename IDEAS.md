@@ -84,6 +84,14 @@ Checked with two computer players over 180 trips each:
 
 Still open: what growth means after level 6.
 
+### The first pass for friends (version 7)
+
+Built on 22 December 2026 by six groups at once. Not yet played by Luke, and he hasn't approved any of its additions. `prototypes/7-first-pass/KEEP-OR-CUT.md` lists them all.
+
+Growth after level 6 is tried here as choices: each later trip won offers one of two, and the choice stays with the player even with a new power.
+
+Measured with computer players on their first trip: one that dodges fairly well wins about half alone on the fort and less on the pass. Groups of four and six win 40 to 83%, from only four to six trips each.
+
 ## Earlier ideas
 
 Proposed by Claude on 22 December 2026. None is built.

@@ -35,6 +35,7 @@ All are saved in `prototypes/`.
 9. **One attack that carries the effect beats a swing plus a power.** Luke loved the merge. With them apart, he hit foes, saw nothing and thought it was broken.
 10. **Changing you and your foes equally looks like nothing.** Bind size and bind speed felt empty until ties also shared pushes and swelling bodies shoved their neighbours.
 11. **Every law needs its own way to hurt.** Some version 5 powers felt like they couldn't attack: ghosts can't be hurt, limp foes were never thrown, slow foes just stood there. The fixes went into the laws' physics, so every bend gained at once.
+12. **Join the groups early.** Six groups each passed their own tests, but groups of players won every trip and one message length dropped players from the game. Both showed only once everything was joined and played through the real server.
 
 ## The test for the next idea
 

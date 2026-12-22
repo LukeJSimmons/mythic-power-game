@@ -25,7 +25,7 @@ Branch `claude/v7-gameplay-ec8044`. Keep or cut each line.
 ## Choices after level 6
 Each later trip won opens one pair at home. A choice stays with the player, even with a new power.
 - [ ] **Again** (every third hit lands twice) or **Wake** (a hit goes off where you landed)
-- [ ] **Grip** (effects last twice as long) or **Hand over** (effects jump to the next foe)
+- [ ] **Linger** (effects last twice as long) or **Hand over** (effects jump to the next foe)
 - [ ] **Outnumbered** (stronger in a crowd) or **One on one** (twice as strong against one foe)
 - [ ] **Second wind** (get back up once in each place) or **Thirst** (each foe felled heals you)
 

@@ -1,6 +1,6 @@
 # The first full pass
 
-The goal: Luke opens this with a few friends and has a good evening, with no direction from him along the way. Six groups build at once, each on its own branch, and one session merges them.
+The goal: Luke opens this with a few friends and has a good evening, with no direction from him along the way. Six groups built it at once, each on its own branch. All six are now joined on `version-7`. What they added is in `KEEP-OR-CUT.md`.
 
 ## What is already decided
 
@@ -43,7 +43,7 @@ The goal: Luke opens this with a few friends and has a good evening, with no dir
 
 ## Working
 
-- `node --test page.test.js room.test.js trip.test.js rules.test.js forks.test.js training.test.js controls.test.js` for the tests.
+- `./test.sh` runs every test, then measures the balance for 40 seconds.
 - Six groups share this computer's eight cores. Run at most two heavy processes at once.
 - To see it: `HOST=127.0.0.1 PORT=<your port> SAVES=<a temporary file> node server.js`, then open `http://localhost:<your port>`. Stop it when done. `node friend.js Robin localhost:<your port> 60` adds a pretend friend. The app's own preview server can't read this folder, so start it from the shell.
 - Almost no code comments. Short plain words in anything players read.
