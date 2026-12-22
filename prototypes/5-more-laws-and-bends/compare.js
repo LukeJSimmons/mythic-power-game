@@ -18,6 +18,7 @@ function play(power) {
 }
 
 const only = process.argv[2];
-for (const power of allPowers({ shapes: ["cone"], reactions: ["none"] })) if (!only || only === power.lawId) play(power);
+for (const power of allPowers({ shapes: ["cone"], reactions: ["none"], movements: ["rush"] })) if (!only || only === power.lawId) play(power);
 if (!only || only === "shapes") for (const shape of Object.keys(SHAPES)) for (const pair of ["weight-steal", "pull-bind", "bounce-spread"]) play(findPower(`${pair}-${shape}`));
 if (!only || only === "reactions") for (const reaction of Object.keys(REACTIONS)) for (const pair of ["weight-spread", "pull-tide", "bounce-store", "solidity-place"]) play(findPower(`${pair}-ring-${reaction}`));
+if (!only || only === "movements") for (const pair of ["weight-steal", "size-tide", "speed-store", "pull-bind", "bounce-spread", "solidity-place"]) for (const movement of Object.keys(MOVEMENTS)) play(findPower(`${pair}-cone-none-${movement}`));

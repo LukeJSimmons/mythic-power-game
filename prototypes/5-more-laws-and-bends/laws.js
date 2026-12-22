@@ -13,7 +13,7 @@ const LAWS = {
   size: {
     name: "Size", noun: "size", low: "tiny", high: "huge",
     harm: "Big things crush small ones, and growing shoves neighbours away.",
-    causes: ["crush", "swell"], spots: [["hound", 890, 500], ["hound", 924, 500], ["hound", 907, 530]],
+    causes: ["crush", "swell"], spots: [["hound", 1000, 500], ["hound", 1034, 500], ["hound", 1017, 530]],
     shape(body, level) {
       body.scale *= 1.5 ** level;
       body.mass *= 1.8 ** level;

@@ -13,7 +13,7 @@ const REACTIONS = {
   impact: {
     name: "Impact", suffix: ", on impact", text: "When anything crashes hard, my hit goes off there.",
     when: (hero, event) => event === "crashed",
-    lesson: { todo: "Dash straight into the nearest foe.", spots: [["hound", 985, 830], ["hound", 1055, 790], ["hound", 1055, 870]] },
+    lesson: { todo: "Dash at the nearest foe.", spots: [["hound", 985, 830], ["hound", 1050, 830], ["hound", 1055, 790], ["hound", 1055, 870]] },
   },
   ally: {
     name: "Ally", suffix: ", for allies", text: "When an ally is hurt near me, my hit goes off around them.", provoked: true, needsAlly: true,

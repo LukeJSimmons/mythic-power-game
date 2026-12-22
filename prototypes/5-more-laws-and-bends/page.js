@@ -67,13 +67,15 @@ function choose(next) {
 }
 
 function change(part) {
-  const { lawId, bendId, shapeId, reactionId } = { ...power, ...part };
-  choose(findPower([lawId, bendId, shapeId, reactionId].join("-")));
+  const { lawId, bendId, shapeId, reactionId, movementId } = { ...power, ...part };
+  choose(findPower([lawId, bendId, shapeId, reactionId, movementId].join("-")));
 }
 const chooseLaw = (lawId) => change({ lawId });
 const chooseBend = (bendId) => change({ bendId });
 const chooseShape = (shapeId) => change({ shapeId });
 const chooseReaction = (reactionId) => change({ reactionId });
+const chooseMovement = (movementId) => change({ movementId });
+const after = (list, id) => Object.keys(list)[(Object.keys(list).indexOf(id) + 1) % Object.keys(list).length];
 const roll = () => choose(pick(allPowers().filter(({ id }) => id !== power.id), Math.random));
 
 function setPaused(next) {
@@ -91,13 +93,14 @@ function render() {
   find("says-hit").textContent = power.text.hit;
   find("says-dash").textContent = power.text.dash;
   find("says-shape").textContent = power.text.shape;
+  find("says-movement").textContent = power.text.movement;
   find("says-reaction").textContent = power.text.reaction;
   find("reacts").hidden = !power.reaction.when;
   find("reacts").firstElementChild.textContent = power.reaction.name;
   find("says-harm").textContent = power.text.harm;
   find("says-tip").textContent = power.text.tip;
-  for (const button of document.querySelectorAll("#laws button, #bends button, #shapes button, #reactions button, #modes button"))
-    button.setAttribute("aria-pressed", [power.lawId, power.bendId, power.shapeId, power.reactionId, mode].includes(button.value));
+  for (const button of document.querySelectorAll("#laws button, #bends button, #shapes button, #reactions button, #movements button, #modes button"))
+    button.setAttribute("aria-pressed", [power.lawId, power.bendId, power.shapeId, power.reactionId, power.movementId, mode].includes(button.value));
 }
 
 function addButtons(row, parts, choosePart) {
@@ -147,10 +150,11 @@ function frame(now) {
 addButtons("laws", LAWS, chooseLaw);
 addButtons("bends", BENDS, chooseBend);
 addButtons("shapes", SHAPES, chooseShape);
+addButtons("movements", MOVEMENTS, chooseMovement);
 addButtons("reactions", REACTIONS, chooseReaction);
 addButtons("modes", { training: { name: "Training" }, practice: { name: "Practice" }, waves: { name: "Real fight" } }, chooseMode);
-find("ally").append(...allPowers({ reactions: ["none"] }).map(({ id, name }) => new Option(name, id)));
-find("ally").value = "weight-tide-cone-none";
+find("ally").append(...allPowers({ reactions: ["none"], movements: ["rush"] }).map(({ id, name }) => new Option(name, id)));
+find("ally").value = "weight-tide-cone-none-rush";
 find("ally").addEventListener("change", () => { toggleAlly(true); canvas.focus(); });
 find("ally-on").addEventListener("change", (event) => toggleAlly(event.target.checked));
 find("unbeatable").addEventListener("change", (event) => { world.unbeatable = isSafe(); });
@@ -174,10 +178,9 @@ addEventListener("keydown", (event) => {
     event.preventDefault();
     if (event.repeat) return;
     move({ Enter: 1, Backspace: -1, KeyQ: 0 }[event.code]);
-  } else if (event.code === "KeyT") {
-    const ids = Object.keys(REACTIONS);
-    chooseReaction(ids[(ids.indexOf(power.reactionId) + 1) % ids.length]);
-  } else if (event.code === "KeyR") roll();
+  } else if (event.code === "KeyT") chooseReaction(after(REACTIONS, power.reactionId));
+  else if (event.code === "KeyG") chooseMovement(after(MOVEMENTS, power.movementId));
+  else if (event.code === "KeyR") roll();
   else if (event.code === "KeyP") setPaused(!paused);
   else if (controls.key(event)) event.preventDefault();
 });

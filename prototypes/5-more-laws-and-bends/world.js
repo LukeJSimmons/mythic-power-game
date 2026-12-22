@@ -36,7 +36,7 @@ const nearestTo = (origin, bodies) =>
 
 class World {
   constructor(power, { random = Math.random, waves = true, unbeatable = false, practice = false, training = false, ally = null } = {}) {
-    Object.assign(this, { random, waves: waves && !practice && !training, practice: practice ? [] : null, spots: PRACTICE, training, lesson: null, lessonDone: false, unbeatable, time: 0, wave: 0, felled: 0, nextWaveAt: 0.8, over: false, jolt: 0, reactions: 0, reacting: false, later: [], bodies: [], marks: [] });
+    Object.assign(this, { random, waves: waves && !practice && !training, practice: practice ? [] : null, spots: PRACTICE, training, actedAt: 0, lesson: null, lessonDone: false, unbeatable, time: 0, wave: 0, felled: 0, nextWaveAt: 0.8, over: false, jolt: 0, reactions: 0, reacting: false, later: [], bodies: [], marks: [] });
     this.seen = { moved: 0, hits: 0, most: 0, dashes: 0 };
     this.stats = { fall: 0, crash: 0, crush: 0, swell: 0, merge: 0, shock: 0, hit: 0, react: 0, tie: 0, pit: 0, shot: 0, taken: 0 };
     this.hero = this.addHero(power, 700, 560);
@@ -77,7 +77,7 @@ class World {
 
   setPower(hero, power) {
     for (const body of this.bodies) for (const law of Object.keys(body.dials)) this.restore(body, law);
-    Object.assign(hero, { power, law: power.lawId, bend: power.bend, stolen: [], ties: [], marked: new Map(), landing: [], circles: [], carriers: new Map() });
+    Object.assign(hero, { power, law: power.lawId, bend: power.bend, dashing: false, reeled: null, leaping: null, stolen: [], ties: [], marked: new Map(), landing: [], circles: [], carriers: new Map() });
     this.later = this.later.filter((due) => due.hero !== hero);
     hero.bend.start(hero);
   }
@@ -183,9 +183,13 @@ class World {
     return hero.power.shape.area({ x: hero.x, y: hero.y }, angle, distance, Math.max(1, hero.scale));
   }
 
-  waitFor(hero, action) { return ACTIONS[action] * (action === "hit" ? hero.power.reaction.hitWait ?? 1 : 1); }
+  waitFor(hero, action) {
+    const { reaction, movement } = hero.power;
+    return ACTIONS[action] * ((action === "hit" ? reaction.hitWait : movement.wait) ?? 1);
+  }
 
   act(hero, action, angle, distance = 200) {
+    this.actedAt = this.time;
     hero.ready[action] = this.time + this.waitFor(hero, action);
     if (action !== "dash") hero.facing = angle;
     this[action](hero, angle, distance);
@@ -216,7 +220,7 @@ class World {
   }
 
   announceEvent(event, body, { x, y, z = 0 } = body) {
-    if (this.reacting) return;
+    if (this.reacting || (this.training && body.kind !== "hero" && this.time > this.actedAt + 5)) return;
     for (const hero of this.heroes) {
       const { shape, reaction } = hero.power;
       if (hero.down || this.time < (hero.ready.reaction ?? 0) || !reaction.when?.(hero, event, body)) continue;
@@ -235,10 +239,10 @@ class World {
 
   idles(foe) { return foe.dummy && !(!this.training && this.practice && this.heroes.some(({ power }) => power.reaction.provoked)); }
 
-  dash(hero, angle) {
-    Object.assign(hero, { vx: Math.cos(angle) * DASH, vy: Math.sin(angle) * DASH, vz: Math.max(hero.vz, 230), dashing: true, facing: angle });
-    this.set(hero, "dash", 0.24);
-    for (const body of this.tiedTo(hero)) this.push(body, angle, DASH * 0.8 * body.mass, true);
+  dash(hero, angle, distance) {
+    Object.assign(hero, { dashing: true, facing: angle });
+    const heading = hero.power.movement.go(this, hero, angle, distance);
+    for (const body of this.tiedTo(hero)) this.push(body, heading, DASH * 0.8 * body.mass, true);
     if (hero === this.hero && this.seen.hits) this.seen.dashes++;
     hero.bend.dashed?.(this, hero);
   }
@@ -251,7 +255,10 @@ class World {
     if (input.x || input.y) this.seen.moved += dt;
     if (this.ally && !this.ally.down && !this.training) this.command(this.ally, playBot(this, this.ally));
     if (this.ally?.down && this.time > this.ally.upAt) Object.assign(this.ally, { down: false, hp: 60 });
-    for (const hero of this.heroes) hero.bend.step?.(this, hero, dt);
+    for (const hero of this.heroes) {
+      hero.bend.step?.(this, hero, dt);
+      if (hero.dashing && this.has(hero, "dash")) hero.power.movement.step?.(this, hero, dt);
+    }
     for (const due of this.later) if (due.at <= this.time && due.power === due.hero.power) this.strike(due);
     this.later = this.later.filter(({ at }) => at > this.time);
     this.sweep(dt);
@@ -312,7 +319,7 @@ class World {
       if (hero.queued[action] === undefined || this.time < (hero.ready[action] ?? 0)) continue;
       const wanted = hero.queued[action] >= this.time;
       delete hero.queued[action];
-      if (wanted) this.act(hero, action, action === "dash" && (input.x || input.y) ? Math.atan2(input.y, input.x) : input.aim, input.distance);
+      if (wanted) this.act(hero, action, action === "dash" && !hero.power.movement.aims && (input.x || input.y) ? Math.atan2(input.y, input.x) : input.aim, input.distance);
     }
   }
 
@@ -333,7 +340,7 @@ class World {
       body.z += (20 - body.z) * Math.min(1, dt * 6);
       return;
     }
-    if (body.lift > 0) {
+    if (body.lift > 0 && !this.isRunning(body)) {
       const target = body.lift + Math.sin(this.time * 2 + body.x) * 5;
       body.z += (target - body.z) * Math.min(1, dt * 5);
       body.vz = 0;
@@ -358,18 +365,23 @@ class World {
     const force = fallSpeed * body.mass;
     if (force > 380) {
       this.jolt = Math.max(this.jolt, Math.min(16, force / 90));
-      const r = clamp(45 + force * 0.09, 60, 190);
+      const r = this.shockReach(force);
       this.mark({ type: "pulse", x: body.x, y: body.y, r, tone: "shock" });
-      for (const foe of this.foes) if (foe !== body && !foe.ghost && foe.z < 30 && gap(foe, body) < r + foe.r) {
+      for (const foe of this.foes) if (foe !== body && !foe.ghost && foe.z < (body.leaping ? 130 : 30) && gap(foe, body) < r + foe.r) {
         this.push(foe, angleTo(body, foe), 160);
-        this.hurt(foe, Math.min(45, (force - 250) * 0.055), "shock");
+        this.hurt(foe, Math.min(45, (force - 250) * 0.055) * (foe.z < 30 ? 1 : 0.6), "shock");
       }
+      if (body.dashing) this.announceEvent("crashed", body);
     }
-    if (body.dashing) this.endDash(body);
+    if (body.dashing && !this.isRunning(body)) this.endDash(body);
   }
 
+  isRunning(body) { return Boolean(body.dashing && body.power.movement.grounded && this.has(body, "dash")); }
+
+  shockReach(force) { return clamp(45 + force * 0.09, 60, 190); }
+
   endDash(hero) {
-    hero.dashing = false;
+    Object.assign(hero, { dashing: false, leaping: null });
     hero.bend.landed?.(this, hero);
   }
 
@@ -397,12 +409,18 @@ class World {
     const x = clamp(body.x, body.r, ARENA.width - body.r), y = clamp(body.y, body.r, ARENA.height - body.r);
     if (x !== body.x || y !== body.y) this.hitWall(body, x !== body.x ? "vx" : "vy");
     Object.assign(body, { x, y });
-    if (body.dashing && !this.has(body, "dash") && body.lift > 0) this.endDash(body);
+    if (body.dashing && !this.has(body, "dash") && (body.lift > 0 || body.z <= 0)) this.endDash(body);
     if (body.z > 40 || body.ghost) return;
     for (const post of ARENA.posts) if (pushOut(body, post)) this.hitWall(body);
     if (body.z > 0 || !this.overPit(body)) return;
-    if (body.turnedSolid || this.speedOf(body) > CRASH) this.dropIn(body);
-    else pushOut(body, ARENA.pit);
+    if (body.turnedSolid || (this.speedOf(body) > CRASH && !this.isRunning(body))) this.dropIn(body);
+    else {
+      if (this.isRunning(body)) {
+        this.set(body, "dash", 0);
+        Object.assign(body, { vx: 0, vy: 0 });
+      }
+      pushOut(body, ARENA.pit);
+    }
   }
 
   hitWall(body, axis) {

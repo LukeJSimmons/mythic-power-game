@@ -4,7 +4,7 @@
 
 Luke played all nine powers on 22 December 2026 and loves this direction. `prototypes/4-laws-and-bends` is frozen; expansion happens in `prototypes/5-more-laws-and-bends`. Luke approves every law, bend or other part before it is added.
 
-A **law** is a number everything in the world already has, such as weight, size or speed. A **bend** is one player's relationship with their law. Each player has one law and one bend. Version 5 adds a **shape**: where their hits land.
+A **law** is a number everything in the world already has, such as weight, size or speed. A **bend** is one player's relationship with their law. Each player has one law and one bend. Version 5 adds a **shape**, where their hits land, and a **movement**, how their dash carries them.
 
 Example: Steal + weight is "What I hit loses its weight, and I gain it." Foes float off, you grow heavy, and spending it drops them all.
 
@@ -16,6 +16,7 @@ A status effect only does what someone wrote for it. Change a number everything 
 | Bends | Steal, bind, tide | Store, place, spread | Trade (too close to steal), nearness |
 | Shapes | Cone | Ring, line, throw | |
 | Reactions | | Struck, fall, impact, ally, or none (hits faster) | |
+| Movements | Rush | Leap, charge, reel, kick off | Swap |
 
 A **reaction** makes your hit go off by itself when something happens. It can't directly set off another, and takes a second to recharge. Luke chose these as a starting point and likes how they look so far.
 
@@ -23,8 +24,10 @@ Claude's choice, not yet confirmed by Luke: stored marks make foes low, then sna
 
 Decided by Luke:
 
+- The end goal: every player is randomly given a power that is completely unique to them, and slowly gains it over a long time, more like an MMO than a run-based game. The starting power itself must be unique, whatever its skill tree adds, so the lists of laws, bends, shapes and reactions must grow to cover thousands, then millions, of players.
 - One law per player.
 - Laws are rules of the physical world, not status effects.
+- Movement, meaning how your dash moves you, is the fifth list. He chose rush, leap, charge, reel and kick off, and said they are "not bad", but Leap's target was unclear, Charge looked like a burst of speed, and Reel was an odd dash without a foe. Since changed: Leap lands on a marked circle, Charge has a plough and dust, and Reel throws a rope that can also catch the ground. He has not tried the changes yet. Swap was left out because laws barely change it.
 - Every law must be at least partly visible.
 - The view is tilted from above, with height, so things can float and slam.
 - Players must not start alike and grow apart, because two people could then make the same choices and end up the same.

@@ -22,7 +22,7 @@ function drawWorld(ctx, world, width, height) {
   for (const { x, y, text } of world.lesson?.signs ?? []) drawSign(ctx, x, y, text);
   for (const one of world.heroes) for (const circle of one.circles) drawCircle(ctx, circle, one.power.law, world.time);
   for (const body of world.bodies) drawField(ctx, body, world.time);
-  for (const mark of world.marks) if (["pulse", "area"].includes(mark.type)) drawMark(ctx, mark, world.time);
+  for (const mark of world.marks) if (["pulse", "area", "dust"].includes(mark.type)) drawMark(ctx, mark, world.time);
   for (const body of world.bodies) oval(ctx, body.x, body.y, body.r * (1 - Math.min(0.4, body.z / 400)), "#0008");
   for (const body of world.bodies) if (body.z > 12) line(ctx, "#fff4", 1.5, [body.x, body.y * TILT], [body.x, topOf(body)], [3, 5]);
   for (const one of world.heroes) for (const { body } of one.ties) line(ctx, "#79d7ff", 3, [one.x, middle(one)], [body.x, middle(body)]);
@@ -37,6 +37,7 @@ function drawWorld(ctx, world, width, height) {
   for (const one of world.heroes) for (const [body, count] of one.marked) drawMarks(ctx, body, count);
   if (world.training) for (const body of world.bodies) drawState(ctx, body);
   drawReach(ctx, world);
+  for (const one of world.heroes) drawMovement(ctx, world, one);
   ctx.restore();
   return camera;
 }
@@ -81,6 +82,38 @@ function drawReach(ctx, world) {
   ctx.strokeStyle = "#79d7ff70";
   ctx.lineWidth = 3;
   ctx.stroke();
+}
+
+function drawMovement(ctx, world, hero) {
+  const { hero: own, aim = hero.facing, distance = 200 } = world;
+  const isReady = hero === own && world.time >= (hero.ready.dash ?? 0);
+  if (!hero.dashing && !isReady) return;
+  for (const shown of hero.power.movement.shows?.(world, hero, aim, distance) ?? []) {
+    ctx.globalAlpha = hero.dashing ? 1 : 0.7;
+    if (shown.type === "spot") {
+      ctx.setLineDash(hero.dashing ? [] : [9, 7]);
+      oval(ctx, shown.x, shown.y, shown.r, `${HIGH}22`, HIGH, 3);
+      ctx.setLineDash([]);
+    }
+    if (shown.type === "rope") line(ctx, "#e8d3a0", 4, [hero.x, middle(hero)], [shown.to.x, middle(shown.to)]);
+    if (shown.type === "plough") drawPlough(ctx, hero, shown.angle);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawPlough(ctx, hero, angle) {
+  const wide = hero.r + 14, lift = hero.z + hero.r * 0.5;
+  const edge = (turn, reach) => [hero.x + Math.cos(angle + turn) * reach, (hero.y + Math.sin(angle + turn) * reach) * TILT - lift];
+  ctx.beginPath();
+  for (let turn = -1.2; turn <= 1.21; turn += 0.2) ctx.lineTo(...edge(turn, wide + 9 * Math.cos(turn)));
+  for (let turn = 1.2; turn >= -1.21; turn -= 0.2) ctx.lineTo(...edge(turn, wide - 6));
+  ctx.closePath();
+  ctx.fillStyle = HIGH;
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "#14171c";
+  ctx.stroke();
+  for (const turn of [2.5, 3.14, 3.78]) line(ctx, "#fff9", 3, edge(turn, hero.r + 8), edge(turn, hero.r + 44));
 }
 
 function drawLob(ctx, { from, to, born, life }, time) {
@@ -164,6 +197,7 @@ function drawMark(ctx, mark, time) {
   const age = (time - mark.born) / mark.life;
   ctx.globalAlpha = (1 - age) * 0.75;
   if (mark.type === "pulse") oval(ctx, mark.x, mark.y, mark.r * (0.4 + 0.6 * Math.sqrt(age)), null, TONES[mark.tone], 6);
+  if (mark.type === "dust") oval(ctx, mark.x, mark.y, mark.r * (0.6 + age * 1.2), "#c9bfa5");
   if (mark.type === "area") {
     outline(ctx, mark.points);
     ctx.fillStyle = TONES[mark.tone];

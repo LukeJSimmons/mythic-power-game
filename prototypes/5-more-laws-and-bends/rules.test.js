@@ -31,7 +31,8 @@ test("a new law, bend, shape and reaction work with everything, with nothing els
     area: (from, angle) => ({ center: ahead(from, angle, 80), origin: from, points: [ahead(from, angle, 60, -120), ahead(from, angle, 100, -120), ahead(from, angle, 100, 120), ahead(from, angle, 60, 120)] }),
   };
   REACTIONS.leap = { name: "Leap", suffix: ", on a leap", text: "Either way.", when: (hero, event) => event === "fell" || event === "crashed" };
-  assert.equal(allPowers().length, 7 * 7 * 5 * 6);
+  MOVEMENTS.stroll = { name: "Stroll", suffix: ", stroll", text: "I walk.", go(world, hero, angle) { world.set(hero, "dash", 0.2); return angle; } };
+  assert.equal(allPowers().length, 7 * 7 * 5 * 6 * 6);
   const reactions = Object.keys(REACTIONS);
   const powers = allPowers({ reactions: ["none"] }).map(({ id }, i) => findPower(id.replace(/none$/, reactions[i % reactions.length])));
   for (const power of powers) {
@@ -44,15 +45,16 @@ test("a new law, bend, shape and reaction work with everything, with nothing els
   delete BENDS.trade;
   delete SHAPES.wall;
   delete REACTIONS.leap;
+  delete MOVEMENTS.stroll;
 });
 
 test("no part names another list's parts, and the world names none of them", () => {
   const read = (file) => fs.readFileSync(path.join(__dirname, file), "utf8");
-  const lists = { "laws.js": LAWS, "bends.js": BENDS, "shapes.js": SHAPES, "reactions.js": REACTIONS, "world.js": {} };
+  const lists = { "laws.js": LAWS, "bends.js": BENDS, "shapes.js": SHAPES, "reactions.js": REACTIONS, "movements.js": MOVEMENTS, "world.js": {} };
   for (const file of Object.keys(lists))
     for (const [home, list] of Object.entries(lists)) {
       if (home === file) continue;
-      for (const id of Object.keys(list)) assert.doesNotMatch(read(file), new RegExp(`(LAWS|BENDS|SHAPES|REACTIONS)\\.${id}\\b|["']${id}["']`), `${file} names ${id}`);
+      for (const id of Object.keys(list)) assert.doesNotMatch(read(file), new RegExp(`(LAWS|BENDS|SHAPES|REACTIONS|MOVEMENTS)\\.${id}\\b|["']${id}["']`), `${file} names ${id}`);
     }
 });
 
@@ -357,4 +359,96 @@ test("practice foes fight back only when a reaction needs it", () => {
     run(world, 6);
     assert.equal(world.stats.taken > 0, fights, id);
   }
+});
+
+const dashAt = (id, level, kind = "hound", away = 240) => {
+  const world = quiet(id);
+  Object.assign(world.hero, { x: 700, y: 700 });
+  const foe = dummy(world, kind, away, 0);
+  const [law] = id.split("-");
+  world.change(world.hero, law, level, 5);
+  run(world, 0.4);
+  const start = { hero: world.hero.x, foe: foe.x };
+  world.step(1 / 60, { ...still, distance: away, dash: true });
+  return { world, foe, start };
+};
+
+test("reel moves the lighter one most", () => {
+  const moved = (kind) => {
+    const { world, foe, start } = dashAt("size-store-cone-none-reel", 0, kind);
+    run(world, 0.25);
+    return { hero: world.hero.x - start.hero, foe: start.foe - foe.x };
+  };
+  const [small, big] = [moved("hound"), moved("brute")];
+  assert.ok(big.hero > small.hero + 20 && small.foe > big.foe + 20, JSON.stringify([small, big]));
+});
+
+test("a heavier leap lands harder, and passes over what's in between", () => {
+  const harm = (level) => {
+    const { world, foe } = dashAt("weight-store-cone-none-leap", level);
+    const between = dummy(world, "hound", 90, 0);
+    run(world, 0.2);
+    assert.equal(between.hp, 500);
+    run(world, 1);
+    return 500 - foe.hp;
+  };
+  assert.ok(harm(2) > harm(0) && harm(0) > 0);
+});
+
+test("a light hero kicks off further than a heavy one", () => {
+  const travelled = (level) => {
+    const { world, start } = dashAt("weight-store-cone-none-kick", level, "hound", 80);
+    run(world, 0.5);
+    return start.hero - world.hero.x;
+  };
+  assert.ok(travelled(-2) > travelled(2) * 2);
+});
+
+test("a charge carries foes along and stops at the pit's edge", () => {
+  const { world, foe, start } = dashAt("size-store-cone-none-charge", 0, "hound", 80);
+  run(world, 0.6);
+  assert.ok(foe.x > start.foe + 100);
+  Object.assign(world.hero, { x: ARENA.pit.x - 200, y: ARENA.pit.y, hp: 100 });
+  world.act(world.hero, "dash", 0);
+  run(world, 1.2);
+  assert.equal(world.hero.hp, 100);
+});
+
+test("changing movement in the middle of a dash is safe", () => {
+  for (const from of Object.keys(MOVEMENTS)) for (const to of Object.keys(MOVEMENTS)) {
+    const { world } = dashAt(`weight-steal-cone-none-${from}`, 0);
+    world.setPower(world.hero, findPower(`weight-steal-cone-none-${to}`));
+    run(world, 1);
+    assert.ok(Number.isFinite(world.hero.x) && !world.hero.dashing);
+  }
+});
+
+test("a leap lands on its marker however fast or heavy you are, and never in the pit", () => {
+  for (const [law, level] of [["speed", -2], ["speed", 2], ["weight", 2], ["size", 2]]) {
+    const { world, start } = dashAt(`${law}-store-cone-none-leap`, level, "hound", 240);
+    run(world, 1.3);
+    assert.ok(Math.abs(world.hero.x - start.hero - 240) < 30, `${law} ${level}: ${world.hero.x - start.hero}`);
+  }
+  const { world } = dashAt("size-store-cone-none-leap", 0);
+  Object.assign(world.hero, { x: ARENA.pit.x - 200, y: ARENA.pit.y, hp: 100 });
+  world.act(world.hero, "dash", 0, 200);
+  run(world, 1.3);
+  assert.equal(world.hero.hp, 100);
+});
+
+test("a rope thrown at the ground pulls you to that spot, and leaves far foes alone", () => {
+  const world = quiet("size-store-cone-none-reel");
+  Object.assign(world.hero, { x: 600, y: 700 });
+  const foe = dummy(world, "hound", 200, 150);
+  world.step(1 / 60, { ...still, distance: 200, dash: true });
+  run(world, 0.8);
+  assert.ok(Math.abs(world.hero.x - 800) < 25 && Math.abs(world.hero.y - 700) < 10);
+  assert.equal(foe.y, 850);
+});
+
+test("a leap shakes floating foes inside its circle too", () => {
+  const { world, foe } = dashAt("weight-store-cone-none-leap", 0);
+  world.change(foe, "weight", -2, 3);
+  run(world, 1.1);
+  assert.ok(foe.z > 60 && foe.hp < 500);
 });
