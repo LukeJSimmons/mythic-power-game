@@ -2,112 +2,96 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#14171c">
 <title>Laws and bends</title>
-<style>
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-body{margin:0;background:#14171c;color:#f4efe2;font:500 16px/1.4 system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
-button,select{font:inherit;font-weight:700;color:inherit;background:#262b33;border:2px solid #56606d;border-radius:6px;min-height:40px;padding:4px 14px;cursor:pointer}
-button[aria-pressed=true]{background:#f4efe2;color:#14171c;border-color:#f4efe2}
-:focus-visible{outline:3px solid #79d7ff;outline-offset:2px}
-#arena{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;outline:none}
-#shrink{min-width:96px}
-#panel{position:fixed;top:10px;left:10px;width:min(430px,calc(100% - 20px));padding:12px;background:#14171ce6;border-radius:8px;display:grid;gap:8px;max-height:calc(100% - 20px);overflow:auto}
-#panel h1{margin:0;font-size:22px;line-height:1.1}
-#panel p{margin:0}
-.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.row>span{width:52px;font-weight:700}
-label{display:flex;gap:6px;align-items:center;cursor:pointer}
-#top{display:flex;gap:8px;align-items:center;justify-content:space-between}
-#score{position:fixed;top:14px;right:14px;font-weight:700;background:#14171ccc;padding:6px 10px;border-radius:6px}
-#health{position:fixed;left:14px;bottom:24px;width:min(300px,34%);height:18px;border:2px solid #f4efe2;border-radius:5px;background:#14171c;overflow:hidden}
-#health i{display:block;height:100%;background:#9be28f}
-#acts{position:fixed;right:14px;bottom:14px;display:flex;gap:10px;align-items:end}
-#acts small{display:block;font-weight:500;font-size:12px}
-#reacts{min-width:80px;height:56px;padding:6px 10px;border-radius:6px;text-align:center;color:#ffe14d;background:linear-gradient(#000a,#000a) bottom/100% var(--wait,0%) no-repeat,#4a4424}
-.tip{color:#ffc58a}
-#level{position:fixed;top:14px;left:50%;transform:translateX(-50%);width:min(260px,38%);padding:5px 12px;border:2px solid #56606d;border-radius:6px;font-weight:700;text-align:center;background:linear-gradient(90deg,#8a5a24 var(--full,0%),#14171ccc var(--full,0%))}
-#told{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:min(520px,calc(100% - 24px));text-align:center;font-weight:800;font-size:24px;line-height:1.2;color:#f4efe2;text-shadow:0 0 6px #14171c,0 2px 3px #14171c;pointer-events:none}
-#told b{display:block;font-size:44px;line-height:1.1;color:#ffb347}
-#pause{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);width:min(620px,calc(100% - 20px));padding:14px;background:#14171cf0;border:2px solid #56606d;border-radius:8px;display:grid;gap:8px}
-#pause h2,#home h1,#home h2{margin:0}#pause h2{font-size:20px}#pause p,#home p{margin:0}
-#forks-now{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#forks-now button{text-align:left;align-content:start;font-weight:500;padding:10px 12px}#forks-now b{display:block;font-size:18px}
-#home{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:14px;background:#14171cd9}
-#home>div{width:min(560px,100%);display:grid;gap:12px;padding:20px;background:#14171c;border:2px solid #56606d;border-radius:8px}
-#home h1{font-size:28px;line-height:1.15}#home h2{font-size:20px}
-#home .row button{flex:1 1 auto}
-#go{min-height:52px;font-size:19px;background:#9be28f;border-color:#9be28f;color:#14171c}
-#home p{overflow-wrap:anywhere}
-#helping{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);width:min(420px,60%);text-align:center;font-weight:800;color:#ffc58a;text-shadow:0 1px 4px #14171c;pointer-events:none}
-#join{width:min(380px,calc(100% - 28px));padding:20px;background:#14171c;color:inherit;border:2px solid #56606d;border-radius:8px}#join::backdrop{background:#14171cd9}#join form{display:grid;gap:12px}#join h1,#join p{margin:0}#join input{font:inherit;min-height:44px;padding:4px 12px;color:inherit;background:#262b33;border:2px solid #56606d;border-radius:6px}#join button{background:#9be28f;border-color:#9be28f;color:#14171c}
-.at-home #helping{display:none}
-.at-home :is(#panel,#acts,#health,#score,#level,#told,#pause){display:none}
-.trip:not(.at-home) #panel{width:auto;background:none;padding:0}.trip :is(#panel #says,#panel #top h1,#laws,#bends,#forks,#shapes,#movements,#reactions,.row:has(#grown),#roll,label:has(#unbeatable),.all-keys){display:none}
-.trip:not(.at-home) #panel:not(.small){background:#14171cf0;padding:10px;border-radius:8px}
-body:not(.trip) :is(#helping,#level,#told,#pause){display:none}
-body:not(.training) #fort{display:none}
-#acts button{min-width:96px;height:56px;padding:0 10px;touch-action:none;background:linear-gradient(#0009,#0009) bottom/100% var(--wait,0%) no-repeat,#36506a}
-#over{position:fixed;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:#14171cb0;font-size:22px}
-.how{font-size:14px;opacity:.85}.touch{display:none}
-#panel.small>:not(#top,#says,#lesson){display:none}
-#lesson{display:none;gap:6px}
-#lesson h2{margin:0;font-size:18px}
-#lesson-todo{font-size:18px;font-weight:700}
-#tick{visibility:hidden;color:#9be28f}
-#lesson.done #tick{visibility:visible}
-#lesson.done #next{background:#9be28f;border-color:#9be28f;color:#14171c}
-button:disabled{opacity:.4;cursor:default}
-.playing.training #lesson{display:grid}
-.playing.training #says,.training #health{display:none}
-#panel:not(.small)~:is(#acts,#health,#score),#panel.small .more{display:none}
-body.trip:not(.playing) #level{display:none}
-@media(pointer:coarse){#pause{bottom:auto;top:58px;padding:10px;gap:6px;font-size:14px}#pause h2{font-size:17px}#forks-now button{font-size:14px;padding:8px 10px}#forks-now b{font-size:16px}#acts button{min-width:0;width:80px;height:80px;border-radius:50%;padding:0}#acts small{display:none}.touch{display:block}.mouse{display:none}#health{bottom:108px;left:14px}#score{top:auto;bottom:134px;right:auto;left:14px}}
-</style>
+<link rel="stylesheet" href="page.css">
 </head>
 <body>
-<canvas id="arena" tabindex="-1" aria-label="The arena"></canvas>
-<div id="panel">
-  <div id="top"><h1 id="name"></h1><button id="shrink">Play</button></div>
-  <div id="lesson">
-    <h2 id="lesson-title"></h2><p class="tip" id="lesson-todo"></p><p id="lesson-why"></p>
-    <div class="row"><button id="next">Next</button><button id="back">Back</button><button id="reset">Reset</button><button id="fort">To the fort</button><b id="tick">Done!</b></div>
+<canvas id="arena" tabindex="-1" aria-label="The game"></canvas>
+<div id="far"></div>
+<div id="hud">
+  <div id="mine">
+    <div id="health" role="img"><i></i><b></b></div>
+    <div id="level"></div>
+    <div id="party"></div>
   </div>
-  <div id="says"><p><b>Hit:</b> <span id="says-hit"></span></p><p><b>Dash:</b> <span id="says-dash"></span></p><p class="more"><b>How I dash:</b> <span id="says-movement"></span></p><p class="more" id="says-choice"><b>Choice:</b> <span id="says-fork"></span></p><p class="more"><b>Shape:</b> <span id="says-shape"></span></p><p class="more"><b>Reaction:</b> <span id="says-reaction"></span></p><p class="more"><b>Hurts by:</b> <span id="says-harm"></span></p><p class="tip"><b>Try:</b> <span id="says-tip"></span></p></div>
-  <div class="row" id="modes"><span>Where</span></div>
-  <div class="row" id="laws"><span>Law</span></div>
-  <div class="row" id="bends"><span>Bend</span></div>
-  <div class="row" id="forks"><span>Choice</span></div>
-  <div class="row"><span>Growth</span><label>New<input type="range" id="grown" min="0" max="100" step="25" value="100" aria-label="How grown my power is">Grown</label></div>
-  <div class="row" id="shapes"><span>Shape</span></div>
-  <div class="row" id="movements"><span>Dash</span></div>
-  <div class="row" id="reactions"><span>React</span></div>
-  <div class="row"><span>Ally</span><label><input type="checkbox" id="ally-on">On</label><select id="ally" aria-label="Ally's power"></select></div>
-  <div class="row">
-    <button id="roll">Random</button><button id="restart">Restart</button>
-    <label><input type="checkbox" id="unbeatable">Can't fall</label>
-    <label><input type="checkbox" id="slow">Slow</label>
-  </div>
-  <p class="how mouse">Move: W A S D. Hit: click or E. Every hit uses your power. Dash: right click or Space. F turns the ally on or off. P pauses.<span class="all-keys"> 1 to 6 change law, Shift and 1 to 6 change bend, B changes choice, Z X C V change shape, G changes dash, T changes reaction, R is random. In training, Enter is next, Backspace is back and Q resets.</span></p>
-  <p class="how touch">Drag anywhere to move. The buttons aim at the nearest foe.</p>
+  <div id="score"></div>
+  <div id="told" role="status"><b></b><span></span></div>
+  <div id="helping" role="status"></div>
+  <div id="coach" role="status"><b></b><span></span></div>
 </div>
-<div id="score"></div>
-<div id="level"></div>
-<div id="told" role="status"></div>
-<div id="pause" hidden><h2 id="pause-title"></h2><p id="pause-news"></p><div id="forks-now"></div><p class="tip" id="pause-todo"></p></div>
-<div id="home" hidden><div>
-  <div><p id="home-result"></p><h1 id="home-title">The cliff fort</h1></div>
-  <p id="home-story"></p>
-  <div><h2 id="home-power"></h2><p><b>Hit:</b> <span id="home-hit"></span></p><p><b>Dash:</b> <span id="home-dash"></span> <span id="home-movement"></span></p><p id="home-choice"></p><p id="home-reaction"></p><p><b>Hurts by:</b> <span id="home-harm"></span></p></div>
-  <div><p id="home-friends"></p><p id="home-address"></p></div>
-  <button id="go">Go to the fort</button>
-  <div class="row"><button id="learn">Learn this power first</button><button id="other">New random power</button><button id="own">Pick my own</button></div>
-</div></div>
-<dialog id="join"><form id="join-form" method="dialog"><h1>Laws and bends</h1><label for="join-name">Your name</label><input id="join-name" maxlength="16" autocomplete="off" autofocus><p>Come back with the same name to find your power again.</p><button>Join</button></form></dialog>
-<div id="helping" role="status"></div>
-<div id="health"><i></i></div>
-<div id="acts"><div id="reacts" hidden><b></b><small>By itself</small></div><button data-action="hit">Hit<small>Click or E</small></button><button data-action="dash">Dash<small>Right click or Space</small></button></div>
+<div id="stick" hidden><i></i></div>
+<div id="acts">
+  <div id="reacts" hidden><b></b><small>By itself</small></div>
+  <button data-action="dash"><i></i><b>Dash</b><small>Space</small></button>
+  <button data-action="hit"><i></i><b>Hit</b><small>Click</small></button>
+</div>
+<button id="menu-open" aria-label="Pause and settings"><i></i><i></i></button>
+
+<section id="prompt" class="card" hidden><h2 id="prompt-title"></h2><p id="prompt-text"></p><div id="prompt-choices"></div><p class="tip" id="prompt-note"></p></section>
+
+<section id="lesson" class="card" hidden>
+  <h2 id="lesson-title"></h2><p class="tip" id="lesson-todo"></p><p id="lesson-why"></p>
+  <div class="row"><button id="next">Next</button><button id="back">Back</button><button id="reset">Reset</button><button id="fort">Leave training</button><b id="tick">Done!</b></div>
+</section>
+
+<section id="home" class="card" hidden>
+  <p id="home-result"></p>
+  <h1 id="home-power"></h1>
+  <p id="home-hit"></p><p id="home-dash"></p>
+  <p id="home-friends"></p>
+  <div class="row"><button id="go" class="main">Go to the fort</button><button id="learn">Learn this power</button><button id="other">New random power</button></div>
+</section>
+<section id="invite" class="card" hidden>
+  <h2>Friends join on your Wi-Fi</h2>
+  <div id="invite-code"></div>
+  <p id="invite-how">Scan this with a phone, or type:</p>
+  <p id="invite-address"></p>
+  <details><summary>It won't open</summary><p>Put the phone on the same Wi-Fi as this computer. Mobile data and guest Wi-Fi don't work.</p><p>If this computer asks about incoming connections, choose Allow.</p><p id="invite-others"></p></details>
+</section>
+
+<dialog id="menu"><div>
+  <header><h1 id="menu-title">Paused</h1><button id="resume" class="main">Play</button></header>
+  <div class="halves">
+    <section><h2 id="menu-power"></h2><p id="menu-hit"></p><p id="menu-dash"></p><p id="menu-movement"></p><p id="menu-shape"></p><p id="menu-fork"></p><p id="menu-reaction"></p><p id="menu-harm"></p></section>
+    <section>
+      <label>Sound<input type="range" id="set-sound" min="0" max="100" step="5"></label>
+      <label>Music<input type="range" id="set-music" min="0" max="100" step="5"></label>
+      <label><input type="checkbox" id="set-mute">Mute everything</label>
+      <label><input type="checkbox" id="set-rumble">Rumble</label>
+      <label><input type="checkbox" id="set-calm">No shaking or freezing</label>
+      <label id="helper"><input type="checkbox" id="set-ally">A helper while I'm alone</label>
+      <p class="how" id="menu-keys"></p>
+      <p class="how" id="menu-delay"></p>
+    </section>
+  </div>
+  <div class="row"><button id="menu-invite">Invite friends</button><button id="menu-learn">Learn this power</button><button id="menu-full">Full screen</button><button id="menu-home">Go home</button><button id="menu-leave">Leave the game</button></div>
+</div></dialog>
+
+<dialog id="join"><form id="join-form" method="dialog"><h1>Laws and bends</h1><label for="join-name">Your name</label><input id="join-name" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="go"><p id="join-news">Use the same name each time to keep your power.</p><button class="main">Play</button></form></dialog>
+<div id="status" hidden role="alert"><div><h1 id="status-title"></h1><p id="status-text"></p><button id="status-act" class="main"></button></div></div>
+<div id="turn"><i></i><p>Turn your phone sideways</p></div>
+
+<div id="bench" class="card" hidden>
+  <div class="row"><b>Test controls</b><button id="bench-hide">Hide</button></div>
+  <div id="bench-all">
+    <div class="row" id="modes"><span>Where</span></div>
+    <div class="row" id="laws"><span>Law</span></div>
+    <div class="row" id="bends"><span>Bend</span></div>
+    <div class="row" id="forks"><span>Choice</span></div>
+    <div class="row"><span>Growth</span><label>New<input type="range" id="grown" min="0" max="100" step="25" value="100" aria-label="How grown my power is">Grown</label></div>
+    <div class="row" id="shapes"><span>Shape</span></div>
+    <div class="row" id="movements"><span>Dash</span></div>
+    <div class="row" id="reactions"><span>React</span></div>
+    <div class="row"><span>Ally</span><label><input type="checkbox" id="ally-on">On</label><select id="ally" aria-label="Ally's power"></select></div>
+    <div class="row"><button id="roll">Random</button><button id="restart">Restart</button><label><input type="checkbox" id="unbeatable">Can't fall</label><label><input type="checkbox" id="slow">Slow</label></div>
+    <p class="how">1 to 6 change law, Shift and 1 to 6 change bend, B choice, Z X C V shape, G dash, T reaction, R random, F ally.</p>
+  </div>
+</div>
 <div id="over" hidden><div id="over-text"></div><button id="again">Go again</button></div>
 <script src="random.js"></script>
 <script src="laws.js"></script>
@@ -125,9 +109,18 @@ body.trip:not(.playing) #level{display:none}
 <script src="bot.js"></script>
 <script src="room.js"></script>
 <script src="wire.js"></script>
+<script src="foresight.js"></script>
 <script src="line.js"></script>
 <script src="draw.js"></script>
 <script src="controls.js"></script>
+<script src="events.js"></script>
+<script src="music.js"></script>
+<script src="sound.js"></script>
+<script src="feel.js"></script>
+<script src="coach.js"></script>
+<script src="qr.js"></script>
+<script src="hud.js"></script>
+<script src="workbench.js"></script>
 <script src="page.js"></script>
 </body>
 </html>
