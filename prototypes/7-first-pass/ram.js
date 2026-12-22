@@ -3,7 +3,7 @@ const RAM = { speed: 560, brake: 1700, sees: 130, lasts: 1.7, pillar: 60, helper
 addFoe("ram", {
   name: "The Ram", worth: 12,
   body: { r: 38, hp: 5200, mass: 5, walkSpeed: 60, grip: 900, hit: 32, windup: 1, rest: 1.5, reach: 0, isBoss: true },
-  arrives: () => ({ x: 1080, y: 550, mood: "wait", phase: 0 }),
+  arrives: bossStart,
 
   think(world, ram, target, dt) {
     ram.wish = { x: 0, y: 0 };

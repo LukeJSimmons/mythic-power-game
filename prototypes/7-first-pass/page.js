@@ -4,7 +4,7 @@ const canvas = find("arena");
 const controls = new Controls(canvas, document.querySelectorAll("[data-action]"));
 
 let power = findPower(location.hash.slice(1)) ?? findPower("weight-steal");
-let world, camera, link, room = null, mode = "trip", atHome = true, earned = 0, told = "", lessons = [], step = 0, greet = true, paused = true, allyChosen = false, last = 0, spare = 0;
+let world, camera, link, room = null, mode = "trip", atHome = true, earned = 0, told = "", panel = "", wasOut = null, lessons = [], step = 0, greet = true, paused = true, allyChosen = false, last = 0, spare = 0;
 
 const mySeat = () => room?.seats.find(({ id }) => id === room.me);
 
@@ -22,9 +22,9 @@ function heard(message) {
   power = findPower(seat.powerId);
   earned = seat.earned;
   render();
-  if (!seat.isOut) return goHome();
-  if (atHome) setPaused(false);
-  leaveHome();
+  if (!seat.isOut && (wasOut !== false || atHome)) goHome();
+  else if (seat.isOut && atHome) enter();
+  wasOut = seat.isOut;
 }
 
 function restart() {
@@ -48,18 +48,18 @@ function goHome() {
     earned = seat.earned;
   }
   atHome = true;
-  world = new Trip(power, { earned });
-  const level = Math.floor(levelAt(earned)), trip = room?.last, isJoining = Boolean(room?.isOut);
+  world = link?.world ?? new Trip(power, { earned });
+  const level = Math.floor(levelAt(earned)), trip = seat?.last;
   const others = room?.seats.filter(({ id }) => id !== room.me) ?? [];
-  find("home-result").textContent = !trip ? "" : trip.won ? `You're home, and the Ram has fallen. It took ${trip.minutes} ${trip.minutes === 1 ? "minute" : "minutes"}.` : `You fell at ${trip.place.toLowerCase()}. You keep everything you earned.`;
-  find("home-story").textContent = earned ? `Your power is level ${level}. ` + (trip?.won || level >= GROWTH.full ? "Go again, or try being someone else." : "Go again a little stronger.") : "Three fights and a boss. Your power is new and small. It grows as you fight.";
+  find("home-result").textContent = !trip ? "" : trip.won ? `You're home, and the ${trip.boss} has fallen. It took ${trip.minutes} ${trip.minutes === 1 ? "minute" : "minutes"}.` : `You fell at ${trip.place.toLowerCase()}. You keep everything you earned.`;
+  find("home-story").textContent = earned ? `Your power is level ${level}. ` + (trip?.won || level >= GROWTH.full ? "Go again, or try being someone else." : "Go again a little stronger.") : "Each gate leads to three fights and a boss. Your power is new and small. It grows as you fight.";
   find("home-power").textContent = `Your power: ${power.name}`;
   for (const part of ["hit", "dash", "movement", "harm"]) find(`home-${part}`).textContent = power.text[part];
   find("home-choice").textContent = power.fork ? `Your choice, ${power.fork.name}: ${power.text.fork}` : "";
   find("home-reaction").textContent = power.reaction.when ? `By itself: ${power.text.reaction}` : "";
-  find("home-friends").textContent = others.length ? `Here with you: ${others.map(({ name, powerId, isOut }) => `${name} (${findPower(powerId).name}${isOut ? ", at the fort" : ""})`).join(". ")}.` : "";
+  find("home-friends").textContent = others.length ? `Here with you: ${others.map(({ name, powerId, trip: where }) => `${name} (${findPower(powerId).name}${where ? `, ${TRIP_NAMES[where].toLowerCase()}` : ""})`).join(". ")}.` : "";
   find("home-address").textContent = room?.addresses?.length ? `Friends on your Wi-Fi can join at ${room.addresses.join(" or ")}` : "";
-  find("go").textContent = isJoining ? "Join them at the fort" : earned ? "Go again" : "Go to the fort";
+  find("go").textContent = "Walk into the town";
   find("go").disabled = !seat;
   paintOffer(seat);
   find("home").hidden = false;
@@ -88,7 +88,10 @@ function leaveHome() {
   document.body.classList.toggle("trip", mode === "trip");
 }
 
-const setOut = () => link.send({ type: "go" });
+function enter() {
+  leaveHome();
+  setPaused(false);
+}
 
 function learn(isPicking) {
   mode = "training";
@@ -98,6 +101,8 @@ function learn(isPicking) {
 
 const rollHome = () => link.send({ type: "reroll" });
 const pickFork = (forkId) => { link.send({ type: "fork", id: forkId }); canvas.focus(); };
+const pickOffer = (choice) => { link.send({ type: "offer", offer: world.hero.offer?.id, choice }); canvas.focus(); };
+const pickPanel = (id) => (world.hero.offer ? pickOffer(id) : pickFork(id));
 
 function paintTrip() {
   const { place, rank, foes, won, cleared, mayChoose } = world;
@@ -107,26 +112,27 @@ function paintTrip() {
   const isTold = world.told?.until > world.time;
   const says = isTold ? `<b>${world.told.title}</b>${world.told.text}` : "";
   if (says !== told) find("told").innerHTML = told = says;
-  find("score").textContent = paused && link.canPause ? "Paused" : cleared ? place.name : foes.some(({ isBoss }) => isBoss) ? FOES[foes.find(({ isBoss }) => isBoss).kind].name : `${place.name}, ${world.wave} of ${place.waves.length}`;
-  const isPause = cleared && !won && !paused;
+  find("score").textContent = paused && link.canPause ? "Paused" : cleared ? place.name : world.isTown ? place.name : [`${place.name}, ${world.wave} of ${place.waves.length}`, goalWords(world)].filter(Boolean).join(": ");
+  const { offer } = world.hero, isPause = Boolean(offer || (cleared && !won)) && !paused && !atHome;
   find("pause").hidden = !isPause;
   if (isPause) {
-    find("pause-title").textContent = `${place.name} is clear`;
-    find("pause-news").textContent = world.news.length ? `New: ${world.news.join(". ")}.` : "";
-    find("forks-now").hidden = !mayChoose;
-    if (mayChoose && find("forks-now").dataset.bend !== power.bendId) {
-      find("forks-now").dataset.bend = power.bendId;
-      find("forks-now").replaceChildren(...Object.entries(BENDS[power.bendId].forks).map(([id, { name, text }]) => {
+    find("pause-title").textContent = offer ? offer.title : `${place.name} is clear`;
+    find("pause-news").textContent = offer ? offer.text : world.news.length ? `New: ${world.news.join(". ")}.` : "";
+    find("forks-now").hidden = !mayChoose && !offer;
+    const choices = offer ? offer.choices : mayChoose ? forksOf(power.bendId).map((id) => ({ id, ...BENDS[power.bendId].forks[id] })) : [], shown = choices.map(({ id }) => id).join();
+    if (shown !== panel) {
+      panel = shown;
+      find("forks-now").replaceChildren(...choices.map(({ id, name, text }) => {
         const button = document.createElement("button"), title = document.createElement("b");
         title.textContent = name;
         button.value = id;
         button.append(title, text);
-        button.addEventListener("click", () => pickFork(id));
+        button.addEventListener("click", () => pickPanel(id));
         return button;
       }));
     }
     for (const button of find("forks-now").children) button.setAttribute("aria-pressed", button.value === power.forkId);
-    find("pause-todo").textContent = !mayChoose ? "You're healed. Walk on to the right when you're ready." : power.fork ? "Try it on these three, or swap. Then walk on to the right." : "Choose how your power grows. You can try both.";
+    find("pause-todo").textContent = offer ? "" : !mayChoose ? "You're healed. Walk on when you're ready." : power.fork ? "Try it on these three, or swap. Then walk on." : "Choose how your power grows. You can try both.";
   }
   const fallen = world.players.filter(({ down, out }) => down && !out);
   find("helping").textContent = world.hero.out ? "You're out of this fight. You're back when the place is clear, or the boss gets angry." : world.hero.down ? "You're down. Crawl to a friend. They help you up by standing close." : fallen.length ? `Stand by ${fallen.map(({ name }) => name).join(" and ")} to help them up.` : "";
@@ -205,10 +211,12 @@ function setPaused(next) {
   find("panel").classList.toggle("small", !paused);
   document.body.classList.toggle("playing", !paused);
   find("shrink").textContent = paused ? "Play" : mode === "trip" ? (link?.canPause ? "Pause" : "Menu") : "Change";
-  find("restart").textContent = mode === "trip" ? "Go home" : "Restart";
+  find("restart").textContent = mode === "trip" ? "Back to town" : "Restart";
   controls.release();
   if (!paused) canvas.focus();
 }
+
+const togglePaused = () => (mode === "trip" && world.isTown ? goHome() : setPaused(!paused));
 
 function render() {
   find("name").textContent = power.name;
@@ -266,9 +274,9 @@ function frame(now) {
   const passed = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (mode === "trip" || link instanceof NetLine) {
-    const isPlaying = mode === "trip" && !atHome;
-    link.tick(passed, isPlaying && !paused && world === link.world ? controls.read(world, camera) : isPlaying ? { x: 0, y: 0, aim: world.hero.facing, distance: 200 } : null, mode === "trip" && paused);
-    if (mode === "trip" && !atHome && link.world) world = link.world;
+    const isPlaying = mode === "trip";
+    link.tick(passed, isPlaying && !atHome && !paused && world === link.world ? controls.read(world, camera) : isPlaying ? { x: 0, y: 0, aim: world.hero.facing, distance: 200 } : null, mode === "trip" && paused && !atHome);
+    if (mode === "trip" && link.world) world = link.world;
     if (isPlaying) Object.assign(world, camera ? controls.aim(world, camera) : {});
   }
   if (mode !== "trip") {
@@ -302,7 +310,7 @@ addButtons("bends", BENDS, chooseBend);
 addButtons("shapes", SHAPES, chooseShape);
 addButtons("movements", MOVEMENTS, chooseMovement);
 addButtons("reactions", REACTIONS, chooseReaction);
-addButtons("modes", { trip: { name: "The fort" }, training: { name: "Training" }, practice: { name: "Practice" }, waves: { name: "Real fight" } }, chooseMode);
+addButtons("modes", { trip: { name: "The town" }, training: { name: "Training" }, practice: { name: "Practice" }, waves: { name: "Real fight" } }, chooseMode);
 find("ally").append(...allPowers({ reactions: ["none"], movements: ["rush"] }).map(({ id, name }) => new Option(name, id)));
 find("ally").value = "weight-tide-cone-none-rush";
 find("ally").addEventListener("change", () => { toggleAlly(true); canvas.focus(); });
@@ -313,22 +321,22 @@ find("grown").addEventListener("change", () => canvas.focus());
 find("back").addEventListener("click", () => move(-1));
 find("next").addEventListener("click", () => move(1));
 find("reset").addEventListener("click", () => move(0));
-find("go").addEventListener("click", setOut);
+find("go").addEventListener("click", enter);
 find("learn").addEventListener("click", () => learn(false));
 find("own").addEventListener("click", () => learn(true));
 find("other").addEventListener("click", rollHome);
 find("fort").addEventListener("click", () => goHome());
 find("roll").addEventListener("click", roll);
 for (const id of ["restart", "again"]) find(id).addEventListener("click", () => { restart(); if (mode !== "trip") setPaused(false); });
-find("shrink").addEventListener("click", () => setPaused(!paused));
+find("shrink").addEventListener("click", togglePaused);
 addEventListener("keyup", (event) => controls.keyUp(event));
 addEventListener("keydown", (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.target.closest("button, select, input")) return;
   if (mode === "trip") {
-    const fork = world.mayChoose && forksOf(power.bendId)[["Digit1", "Digit2"].indexOf(event.code)];
+    const options = world.hero.offer?.choices.map(({ id }) => id) ?? (world.mayChoose ? forksOf(power.bendId) : []), choice = options[["Digit1", "Digit2", "Digit3"].indexOf(event.code)];
     if (atHome) return;
-    if (fork) pickFork(fork);
-    else if (["KeyP", "Escape"].includes(event.code)) setPaused(!paused);
+    if (choice) pickPanel(choice);
+    else if (["KeyP", "Escape"].includes(event.code)) togglePaused();
     else if (event.code === "KeyF") toggleAlly(!find("ally-on").checked);
     else if (controls.key(event)) event.preventDefault();
     return;

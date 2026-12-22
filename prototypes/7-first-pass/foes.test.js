@@ -15,7 +15,7 @@ const wait = (trip, seconds, input = STAND, each = () => {}) => { for (let t = 0
 const strike = (trip, angle, hero = trip.hero) => trip.as(hero, () => trip.strike({ hero, angle, area: trip.areaOf(hero, angle, 80) }));
 
 test("every foe is one whole entry", () => {
-  for (const [kind, foe] of Object.entries(FOES)) assert.ok(foe.name && foe.think && KINDS[kind].hit && WORTH[kind], kind);
+  for (const [kind, foe] of Object.entries(FOES)) assert.ok(foe.name && foe.think && (kind === "den" || (KINDS[kind].hit && WORTH[kind])), kind);
 });
 
 test("a shield blocks a hit from the front, and not from behind", () => {
@@ -155,7 +155,7 @@ const MIXES = [{ shield: 2, archer: 2, hound: 3 }, { hurler: 2, hound: 4, brute:
 for (const lawId of Object.keys(LAWS)) test(`mixed fights always end: ${lawId}`, () => {
   Object.keys(BENDS).forEach((bendId, i) => {
     const trip = new Trip(findPower(`${lawId}-${bendId}`), { random: makeRandom(i + 1), earned: 60, unbeatable: true });
-    trip.places = [{ ...FORT[0], waves: MIXES, home: true }];
+    trip.places = [{ ...TRIPS.fort[0], waves: MIXES, home: true }];
     trip.enterStage(0);
     while (!trip.won && trip.time < 400) trip.step(1 / 60, playBot(trip, trip.hero, true));
     assert.ok(trip.won, `${lawId}-${bendId} stuck in wave ${trip.wave} with ${trip.foes.map(({ kind, mood, x, y, z }) => [kind, mood, x | 0, y | 0, z | 0])}`);

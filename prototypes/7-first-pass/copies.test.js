@@ -8,7 +8,7 @@ for (let players = 1; players <= 6; players++) test(`the copy matches with every
   const ids = ["weight-steal", "size-tide-ring", "speed-store-line", "pull-place-throw", "bounce-spread", "solidity-bind"];
   const trip = new Trip(findPower(ids[0]), { random: makeRandom(players), earned: 200, unbeatable: true });
   Object.assign(trip.hero, { seat: 1, name: "One", picks: ["again", "handover"] });
-  trip.places = [{ ...FORT[0], waves: THREAT }, { ...LAIRS.digger, home: false, gate: { x: 1400, y: 550 } }, LAIRS.giant];
+  trip.places = [{ ...TRIPS.fort[0], waves: THREAT }, { ...LAIRS.digger, home: false, gate: { x: 1400, y: 550 } }, LAIRS.giant];
   trip.enterStage(0);
   for (let i = 1; i < players; i++) trip.addPlayer(findPower(ids[i]), { earned: 200, seat: i + 1, name: `P${i + 1}`, picks: ["wake", "grip", "crowd", "wind"] });
   const sender = new Sender(), mirror = new Mirror(players);

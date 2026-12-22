@@ -37,7 +37,7 @@ test("a choice opens only for a win that began fully grown, one at a time", () =
 
 test("choices are kept under your name, through new powers, and reach the fight", () => {
   const room = new Room({ random: makeRandom(3) }), id = room.join("Ann"), seat = room.seats.get(id);
-  seat.earned = costOf(6) + 1;
+  seat.hero.earned = costOf(6) + 1;
   room.hear(id, { type: "go" });
   room.world.won = room.world.done = true;
   room.step(STEP);

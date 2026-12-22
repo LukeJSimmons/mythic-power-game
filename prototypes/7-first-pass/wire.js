@@ -1,4 +1,4 @@
-const SHARED = ["place", "ally"];
+const SHARED = ["place", "ally", "goal"];
 const PRIVATE = new Set(["bend", "input", "struck", "landing", "stolen", "calmAt", "gone", "answers", "chosen", "walked", "stoodFor", "steppedAt", "hurtAt", "around", "hurled", "turn", "by", "helper", "sore", "soreAt", "heldFor", "count"]);
 const MISSING = Symbol("missing");
 

@@ -7,7 +7,7 @@ function strengthOf(power, level) {
   for (let seed = 1; seed <= FIGHTS; seed++) {
     const random = makeRandom(seed), trip = new Trip(power, { random, unbeatable: true });
     Object.assign(trip, { earned: costOf(level) + 0.01, earn() {}, stepFight() {} });
-    trip.setPlace({ ...FORT[0], isCliff: false, drops: [], posts: FORT[0].posts });
+    trip.setPlace({ ...TRIPS.fort[0], isCliff: false, drops: [], posts: TRIPS.fort[0].posts });
     trip.setPower(trip.hero, power);
     while (trip.time < SECONDS) {
       while (trip.foes.length < 10) {

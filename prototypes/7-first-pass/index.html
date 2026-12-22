@@ -73,7 +73,7 @@ body.trip:not(.playing) #level{display:none}
   <div id="top"><h1 id="name"></h1><button id="shrink">Play</button></div>
   <div id="lesson">
     <h2 id="lesson-title"></h2><p class="tip" id="lesson-todo"></p><p id="lesson-why"></p>
-    <div class="row"><button id="next">Next</button><button id="back">Back</button><button id="reset">Reset</button><button id="fort">To the fort</button><b id="tick">Done!</b></div>
+    <div class="row"><button id="next">Next</button><button id="back">Back</button><button id="reset">Reset</button><button id="fort">To the town</button><b id="tick">Done!</b></div>
   </div>
   <div id="says"><p><b>Hit:</b> <span id="says-hit"></span></p><p><b>Dash:</b> <span id="says-dash"></span></p><p class="more"><b>How I dash:</b> <span id="says-movement"></span></p><p class="more" id="says-choice"><b>Choice:</b> <span id="says-fork"></span></p><p class="more"><b>Shape:</b> <span id="says-shape"></span></p><p class="more"><b>Reaction:</b> <span id="says-reaction"></span></p><p class="more"><b>Hurts by:</b> <span id="says-harm"></span></p><p class="tip"><b>Try:</b> <span id="says-tip"></span></p></div>
   <div class="row" id="modes"><span>Where</span></div>
@@ -98,13 +98,13 @@ body.trip:not(.playing) #level{display:none}
 <div id="told" role="status"></div>
 <div id="pause" hidden><h2 id="pause-title"></h2><p id="pause-news"></p><div id="forks-now"></div><p class="tip" id="pause-todo"></p></div>
 <div id="home" hidden><div>
-  <div><p id="home-result"></p><h1 id="home-title">The cliff fort</h1></div>
+  <div><p id="home-result"></p><h1 id="home-title">The town</h1></div>
   <p id="home-story"></p>
   <div><h2 id="home-power"></h2><p><b>Hit:</b> <span id="home-hit"></span></p><p><b>Dash:</b> <span id="home-dash"></span> <span id="home-movement"></span></p><p id="home-choice"></p><p id="home-reaction"></p><p><b>Hurts by:</b> <span id="home-harm"></span></p></div>
   <div id="home-offer" hidden><h2>Your power grows. Choose one.</h2><div class="pair"></div></div>
   <p id="home-picks"></p>
   <div><p id="home-friends"></p><p id="home-address"></p></div>
-  <button id="go">Go to the fort</button>
+  <button id="go">Walk into the town</button>
   <div class="row"><button id="learn">Learn this power first</button><button id="other">New random power</button><button id="own">Pick my own</button></div>
 </div></div>
 <dialog id="join"><form id="join-form" method="dialog"><h1>Laws and bends</h1><label for="join-name">Your name</label><input id="join-name" maxlength="16" autocomplete="off" autofocus><p>Come back with the same name to find your power again.</p><button>Join</button></form></dialog>
@@ -122,6 +122,8 @@ body.trip:not(.playing) #level{display:none}
 <script src="training.js"></script>
 <script src="world.js"></script>
 <script src="growth.js"></script>
+<script src="ways.js"></script>
+<script src="ground.js"></script>
 <script src="places.js"></script>
 <script src="rocks.js"></script>
 <script src="coop.js"></script>
@@ -131,13 +133,16 @@ body.trip:not(.playing) #level{display:none}
 <script src="ram.js"></script>
 <script src="digger.js"></script>
 <script src="giant.js"></script>
+<script src="goals.js"></script>
 <script src="trip.js"></script>
+<script src="town.js"></script>
 <script src="bot.js"></script>
 <script src="room.js"></script>
 <script src="wire.js"></script>
 <script src="line.js"></script>
 <script src="draw.js"></script>
 <script src="draw-foes.js"></script>
+<script src="draw-ground.js"></script>
 <script src="controls.js"></script>
 <script src="page.js"></script>
 </body>
