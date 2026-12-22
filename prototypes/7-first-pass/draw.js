@@ -44,6 +44,7 @@ function drawWorld(ctx, world, width, height) {
   ctx.translate(-camera.x, -camera.y * TILT);
   if (!calmMotion.matches) ctx.translate(Math.sin(world.time * 90) * world.jolt, Math.cos(world.time * 77) * world.jolt);
   drawGround(ctx, world.place);
+  drawLand(ctx, world);
   drawGate(ctx, world);
   for (const body of world.bodies) if (body.kind === "ram") drawLane(ctx, world, body);
   for (const { x, y, text } of world.lesson?.signs ?? []) drawSign(ctx, x, y, text);
@@ -303,6 +304,7 @@ function drawGround(ctx, place) {
 }
 
 function drawPost(ctx, post) {
+  if (post.isRock) return drawCrag(ctx, post);
   const tall = post.isPillar ? 62 : 38;
   ctx.fillStyle = post.isPillar ? "#7d8076" : "#6b5a45";
   ctx.fillRect(post.x - post.r, post.y * TILT - tall, post.r * 2, tall);
