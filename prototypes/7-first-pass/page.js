@@ -31,7 +31,7 @@ function heard(message) {
   const wasIn = isIn(), isFirst = !room;
   room = message;
   document.body.classList.add("joined");
-  if (isFirst && isHost && !link.canPause) showsInvite = true;
+  if (isFirst && isHost && !link.canPause && !isIn()) showsInvite = true;
   if (mode !== "trip") return render();
   power = findPower(mySeat().powerId) ?? power;
   if (wasIn && !isIn() || isFirst) goHome();

@@ -22,7 +22,7 @@ async function until(check, what) {
 }
 
 async function join(name, key = name) {
-  const socket = new WebSocket(`ws://127.0.0.1:${PORT}`), page = { socket, room: null, types: new Set() };
+  const socket = new WebSocket(`ws://127.0.0.1:${PORT}`, { headers: { origin: `http://127.0.0.1:${PORT}` } }), page = { socket, room: null, types: new Set() };
   page.send = (message) => socket.send(JSON.stringify(message));
   page.isAway = (id) => page.room.seats.find((seat) => seat.id === id).isAway;
   socket.addEventListener("message", ({ data }) => {
