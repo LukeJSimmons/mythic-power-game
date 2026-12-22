@@ -16,7 +16,7 @@ class Room {
     for (let i = 2; isTaken(own); i++) own = `${clean} ${i}`;
     const kept = this.saved[own.toLowerCase()], known = kept && findPower(kept.powerId);
     const power = known || this.newPower();
-    const seat = { id: ++this.seatIds, name: own, powerId: power.id, earned: known ? kept.earned : 0, hero: null };
+    const seat = { id: ++this.seatIds, name: own, powerId: power.id, earned: known ? kept.earned : 0, picks: cleanPicks(kept?.picks), won: Number(kept?.won) || 0, hero: null };
     this.seats.set(seat.id, seat);
     this.keep(seat);
     return seat.id;
@@ -43,7 +43,7 @@ class Room {
 
   keep(seat) {
     if (seat.hero) Object.assign(seat, { earned: seat.hero.earned, powerId: seat.hero.power.id });
-    this.saved[seat.name.toLowerCase()] = { powerId: seat.powerId, earned: seat.earned };
+    this.saved[seat.name.toLowerCase()] = { powerId: seat.powerId, earned: seat.earned, picks: seat.picks, won: seat.won };
     this.save(this.saved);
     this.changed();
   }
@@ -55,6 +55,7 @@ class Room {
     if (message.type === "go") this.setOut(seat);
     if (message.type === "home") this.bringHome(seat);
     if (message.type === "fork" && seat.hero) this.choose(seat, message.id);
+    if (message.type === "offer" && !seat.hero && pickOffer(seat, message)) this.keep(seat);
     if (message.type === "power" && !seat.hero) this.swap(seat, findPower(message.id));
     if (message.type === "reroll" && !seat.hero) this.swap(seat, this.newPower());
     if (message.type === "ally" && this.world && this.seatsOut.length === 1) this.world.setAlly(message.on ? findPower(HELPER) : null);
@@ -78,7 +79,8 @@ class Room {
 
   setOut(seat) {
     if (seat.hero) return;
-    const power = findPower(seat.powerId), extra = { seat: seat.id, name: seat.name };
+    const power = findPower(seat.powerId), extra = { seat: seat.id, name: seat.name, picks: seat.picks };
+    seat.startedAt = seat.earned;
     if (this.world) {
       this.world.setAlly(null);
       seat.hero = this.world.addPlayer(power, { ...extra, earned: seat.earned });
@@ -122,6 +124,7 @@ class Room {
     const { won, place, time } = this.world;
     this.last = { won, place: place.name, minutes: Math.max(1, Math.round(time / 60)) };
     for (const seat of this.seatsOut) {
+      if (won) wonAgain(seat, seat.startedAt);
       this.keep(seat);
       seat.hero = null;
     }
@@ -130,7 +133,7 @@ class Room {
   }
 
   state() {
-    const seats = [...this.seats.values()].map(({ id, name, powerId, earned, hero }) => ({ id, name, powerId, earned, isOut: Boolean(hero) }));
+    const seats = [...this.seats.values()].map((seat) => ({ id: seat.id, name: seat.name, powerId: seat.powerId, earned: seat.earned, isOut: Boolean(seat.hero), picks: seat.picks, offer: offerFor(seat) }));
     return { type: "room", seats, isOut: Boolean(this.world), last: this.last };
   }
 }

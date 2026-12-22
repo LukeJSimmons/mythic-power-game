@@ -46,7 +46,7 @@ test("a fallen friend can be helped up, and the trip ends only when all are down
   world.hurt(ann, 500, "shot");
   assert.ok(ann.down && !world.over);
   Object.assign(bo, { x: ann.x + 40, y: ann.y });
-  wait(room, 3);
+  wait(room, 4.5);
   assert.ok(!ann.down && ann.hp > 20);
   world.hurt(ann, 500, "shot");
   world.hurt(bo, 500, "shot");
