@@ -108,7 +108,10 @@ class NetLine {
     else this.open();
   }
 
-  enter() { this.send({ type: "join", name: this.name, key: this.key, was: this.was }); }
+  enter() {
+    this.send({ type: "join", name: this.name, key: this.key, was: this.was });
+    if (document.hidden) this.send({ type: "sleep", on: true });
+  }
 
   leave() {
     this.send({ type: "leave" });

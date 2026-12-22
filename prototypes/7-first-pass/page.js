@@ -319,7 +319,7 @@ document.addEventListener("visibilitychange", () => {
   else if (sound.context) sound.wake();
 });
 addEventListener("pageshow", ({ persisted }) => { if (persisted) link.sleep(false); });
-addEventListener("online", () => { if (!link.canPause) link.sleep(false); });
+addEventListener("online", () => { if (!link.canPause) link.sleep(document.hidden); });
 
 const upright = matchMedia("(orientation:portrait)");
 const checkTurn = () => document.body.classList.toggle("upright", upright.matches && controls.device === "touch");

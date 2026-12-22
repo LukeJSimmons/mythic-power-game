@@ -38,7 +38,7 @@ function edgeOf({ x, y }, width, height, edge = EDGE) {
 
 function paintFriends(world, seats, camera, width, height) {
   const friends = (world.players ?? []).filter((hero) => hero !== world.hero);
-  const absent = seats.filter(({ id, isAway }) => isAway && !friends.some(({ seat }) => seat === id));
+  const absent = seats.filter(({ id, isAway }) => isAway && id !== room.me && !friends.some(({ seat }) => seat === id));
   const party = rows(find("party"), friends.length + absent.length);
   friends.forEach((hero, i) => {
     const isAway = seats.some(({ id, isAway: away }) => away && id === hero.seat);

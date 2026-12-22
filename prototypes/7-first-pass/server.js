@@ -62,6 +62,7 @@ const server = http.createServer((request, response) => {
 });
 
 function hear(line, message) {
+  if (message.type === "ping" || message.type === "input") seats.sleep(line, false);
   if (message.type === "ping") return line.tell({ type: "pong", at: message.at });
   if (message.type === "join") {
     if (line.seat) return;
@@ -170,7 +171,7 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => {
   process.exit(0);
 });
 
-const openPage = () => { if (process.env.OPEN && process.platform === "darwin") execFile("open", [HERE], () => {}); };
+const openPage = (then = () => {}) => (process.env.OPEN && process.platform === "darwin" ? execFile("open", [HERE], then) : then());
 
 function sayAddress() {
   if (HOST !== "0.0.0.0") return;
@@ -185,8 +186,7 @@ server.on("error", async (error) => {
   const hello = await fetch(`${HERE}/hello`).then((answer) => answer.text()).catch(() => "");
   if (hello === HELLO) {
     console.log("\n  The game is already running in another window. Opening it.\n");
-    openPage();
-    return;
+    return openPage(() => process.exit(0));
   }
   console.error(`\n  Another program is using port ${PORT}. Close it, or restart this computer, then try again.\n`);
   process.exit(1);
