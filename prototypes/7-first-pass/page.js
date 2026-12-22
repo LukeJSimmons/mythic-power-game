@@ -94,7 +94,7 @@ function paintTrip() {
   const isTold = world.told?.until > world.time;
   const says = isTold ? `<b>${world.told.title}</b>${world.told.text}` : "";
   if (says !== told) find("told").innerHTML = told = says;
-  find("score").textContent = paused && link.canPause ? "Paused" : cleared ? place.name : foes.some(({ kind }) => kind === "ram") ? "The Ram" : `${place.name}, ${world.wave} of ${place.waves.length}`;
+  find("score").textContent = paused && link.canPause ? "Paused" : cleared ? place.name : foes.some(({ isBoss }) => isBoss) ? FOES[foes.find(({ isBoss }) => isBoss).kind].name : `${place.name}, ${world.wave} of ${place.waves.length}`;
   const isPause = cleared && !won && !paused;
   find("pause").hidden = !isPause;
   if (isPause) {

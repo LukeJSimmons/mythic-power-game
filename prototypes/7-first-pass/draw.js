@@ -23,7 +23,7 @@ function drawWayTo(ctx, x, y, width, height) {
 const view = { world: null, wide: 0, x: 0, y: 0 };
 
 function drawWorld(ctx, world, width, height) {
-  const ram = world.bodies.find(({ kind }) => kind === "ram");
+  const ram = world.bodies.find(({ isBoss }) => isBoss);
   if (view.world !== world || !ram) Object.assign(view, { world, wide: 0, x: 0, y: 0 });
   view.wide += ((ram ? 1 : 0) - view.wide) * 0.06;
   const near = Math.max(0.5, Math.min(1.25, width / 980, height / 620));
@@ -414,7 +414,7 @@ function drawBody(ctx, body, world) {
   if (body.kind === "ram") drawHorns(ctx, body);
   if (body.windupLeft > 0) oval(ctx, x, body.y, r + 9, null, "#ff6b57", 4);
   if (Number.isFinite(body.hp) && body.hp < body.maxHp && !body.down) {
-    const wide = body.kind === "ram" ? 110 : 36, tall = body.kind === "ram" ? 9 : 5;
+    const wide = body.isBoss ? 110 : 36, tall = body.isBoss ? 9 : 5;
     ctx.fillStyle = "#14171c";
     ctx.fillRect(x - wide / 2, y - r - 6 - tall, wide, tall);
     ctx.fillStyle = body.isFoe ? "#ff6b57" : "#9be28f";
