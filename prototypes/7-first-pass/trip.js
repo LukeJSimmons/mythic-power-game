@@ -37,7 +37,7 @@ class Trip extends World {
 
   mightOf(hero) { return GROWTH.might ** (this.rankOf(hero) - 1); }
 
-  strengthOf(cause, hero) { return this.mightOf(hero) * (cause === "hit" ? GROWTH.hit : 1); }
+  strengthOf(cause, hero) { return cause === "pit" ? 1 : this.mightOf(hero) * (cause === "hit" ? GROWTH.hit : 1); }
 
   limitOf(hero) { return this.mastered("law", hero) ? LIMIT : NEW_LIMIT; }
 
@@ -254,6 +254,6 @@ class Trip extends World {
     Object.assign(body, { x, y, vx: 0, vy: 0 });
     this.ramRests(body, 2);
     this.set(body, "stunned", 1);
-    this.hurt(body, (body.maxHp / 3) * body.toughness * Math.sqrt(body.scale), "pit");
+    this.hurt(body, (body.maxHp / 6) * body.toughness * Math.sqrt(body.scale), "pit");
   }
 }

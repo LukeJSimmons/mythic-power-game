@@ -233,10 +233,15 @@ test("the choice comes after the courtyard, with three foes to try it on", () =>
   assert.ok(trip.canLeave);
 });
 
-test("the Ram loses a third when it goes over, then climbs back angrier with hounds", () => {
+test("the Ram loses a sixth when it goes over, whatever your level, then climbs back angrier with hounds", () => {
+  for (const earned of [0, 200]) {
+    const { trip, ram } = meetRam("weight-steal", { unbeatable: true, earned });
+    trip.dropIn(ram);
+    assert.ok(Math.abs(ram.hp / ram.maxHp - 5 / 6) < 0.01);
+  }
   const { trip, ram } = meetRam("weight-steal", { unbeatable: true });
   trip.dropIn(ram);
-  assert.ok(Math.abs(ram.hp / ram.maxHp - 2 / 3) < 0.01);
+  trip.dropIn(ram);
   wait(trip, 0.2);
   assert.ok(!trip.overPit(ram));
   assert.equal(trip.foes.filter(({ kind }) => kind === "hound").length, 2);
