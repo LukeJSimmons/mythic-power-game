@@ -34,6 +34,7 @@ label{display:flex;gap:6px;align-items:center;cursor:pointer}
 #pause h2,#home h1,#home h2{margin:0}#pause h2{font-size:20px}#pause p,#home p{margin:0}
 #forks-now{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #forks-now button{text-align:left;align-content:start;font-weight:500;padding:10px 12px}#forks-now b{display:block;font-size:18px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.pair button{text-align:left;font-weight:500;padding:10px 12px}.pair b{display:block;font-size:18px}
 #home{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:14px;background:#14171cd9}
 #home>div{width:min(560px,100%);display:grid;gap:12px;padding:20px;background:#14171c;border:2px solid #56606d;border-radius:8px}
 #home h1{font-size:28px;line-height:1.15}#home h2{font-size:20px}
@@ -100,6 +101,8 @@ body.trip:not(.playing) #level{display:none}
   <div><p id="home-result"></p><h1 id="home-title">The cliff fort</h1></div>
   <p id="home-story"></p>
   <div><h2 id="home-power"></h2><p><b>Hit:</b> <span id="home-hit"></span></p><p><b>Dash:</b> <span id="home-dash"></span> <span id="home-movement"></span></p><p id="home-choice"></p><p id="home-reaction"></p><p><b>Hurts by:</b> <span id="home-harm"></span></p></div>
+  <div id="home-offer" hidden><h2>Your power grows. Choose one.</h2><div class="pair"></div></div>
+  <p id="home-picks"></p>
   <div><p id="home-friends"></p><p id="home-address"></p></div>
   <button id="go">Go to the fort</button>
   <div class="row"><button id="learn">Learn this power first</button><button id="other">New random power</button><button id="own">Pick my own</button></div>
@@ -120,13 +123,21 @@ body.trip:not(.playing) #level{display:none}
 <script src="world.js"></script>
 <script src="growth.js"></script>
 <script src="places.js"></script>
-<script src="cunning.js"></script>
+<script src="rocks.js"></script>
+<script src="coop.js"></script>
+<script src="choices.js"></script>
+<script src="foes.js"></script>
+<script src="bosses.js"></script>
+<script src="ram.js"></script>
+<script src="digger.js"></script>
+<script src="giant.js"></script>
 <script src="trip.js"></script>
 <script src="bot.js"></script>
 <script src="room.js"></script>
 <script src="wire.js"></script>
 <script src="line.js"></script>
 <script src="draw.js"></script>
+<script src="draw-foes.js"></script>
 <script src="controls.js"></script>
 <script src="page.js"></script>
 </body>

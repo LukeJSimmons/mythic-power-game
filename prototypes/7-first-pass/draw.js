@@ -23,7 +23,7 @@ function drawWayTo(ctx, x, y, width, height) {
 const view = { world: null, wide: 0, x: 0, y: 0 };
 
 function drawWorld(ctx, world, width, height) {
-  const ram = world.bodies.find(({ kind }) => kind === "ram");
+  const ram = world.bodies.find(({ isBoss }) => isBoss);
   if (view.world !== world || !ram) Object.assign(view, { world, wide: 0, x: 0, y: 0 });
   view.wide += ((ram ? 1 : 0) - view.wide) * 0.06;
   const near = Math.max(0.5, Math.min(1.25, width / 980, height / 620));
@@ -45,6 +45,7 @@ function drawWorld(ctx, world, width, height) {
   if (!calmMotion.matches) ctx.translate(Math.sin(world.time * 90) * world.jolt, Math.cos(world.time * 77) * world.jolt);
   drawGround(ctx, world.place);
   drawGate(ctx, world);
+  drawBeneath(ctx, world);
   for (const body of world.bodies) if (body.kind === "ram") drawLane(ctx, world, body);
   for (const { x, y, text } of world.lesson?.signs ?? []) drawSign(ctx, x, y, text);
   for (const one of world.heroes) for (const circle of one.circles) drawCircle(ctx, circle, one.power.law, world.time);
@@ -303,7 +304,7 @@ function drawGround(ctx, place) {
 }
 
 function drawPost(ctx, post) {
-  const tall = post.isPillar ? 62 : 38;
+  const tall = post.isPillar || post.isProp ? 62 : 38;
   ctx.fillStyle = post.isPillar ? "#7d8076" : "#6b5a45";
   ctx.fillRect(post.x - post.r, post.y * TILT - tall, post.r * 2, tall);
   if (post.isPillar) oval(ctx, post.x, post.y, post.r, "#7d8076");
@@ -361,6 +362,7 @@ function drawNumber(ctx, mark, time, named) {
 }
 
 function drawBody(ctx, body, world) {
+  if (body.under) return drawMound(ctx, body);
   const { x, r } = body, y = middle(body);
   const strongest = Object.values(body.dials).reduce((most, { level }) => (Math.abs(level) > Math.abs(most) ? level : most), 0);
   const kick = body.isFoe && body.z > 12 ? Math.sin(world.time * 22 + body.x) * 0.25 : 0;
@@ -414,9 +416,10 @@ function drawBody(ctx, body, world) {
   drawSkin(ctx, body, world.time);
   ctx.restore();
   if (body.kind === "ram") drawHorns(ctx, body);
+  drawExtras(ctx, body);
   if (body.windupLeft > 0) oval(ctx, x, body.y, r + 9, null, "#ff6b57", 4);
   if (Number.isFinite(body.hp) && body.hp < body.maxHp && !body.down) {
-    const wide = body.kind === "ram" ? 110 : 36, tall = body.kind === "ram" ? 9 : 5;
+    const wide = body.isBoss ? 110 : 36, tall = body.isBoss ? 9 : 5;
     ctx.fillStyle = "#14171c";
     ctx.fillRect(x - wide / 2, y - r - 6 - tall, wide, tall);
     ctx.fillStyle = body.isFoe ? "#ff6b57" : "#9be28f";
