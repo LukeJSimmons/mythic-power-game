@@ -1,0 +1,6 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+for (const file of ["random.js", "laws.js", "bends.js", "shapes.js", "reactions.js", "movements.js", "powers.js", "training.js", "world.js", "map.js", "marks.js", "things.js", "crafts.js", "trade.js", "bag.js", "foes.js", "growth.js", "skills.js", "valley.js"])
+  if (fs.existsSync(path.join(__dirname, file))) vm.runInThisContext(fs.readFileSync(path.join(__dirname, file), "utf8"), file);
