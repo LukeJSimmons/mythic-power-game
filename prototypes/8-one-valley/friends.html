@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>One valley, with friends</title>
+<link rel="stylesheet" href="page.css">
+<link rel="stylesheet" href="panel.css">
+<link rel="stylesheet" href="craft-panel.css">
+<link rel="stylesheet" href="guide.css">
+<style>
+#join, #lost { position: fixed; z-index: 9; inset: 0; display: grid; place-items: center; overflow: auto; padding: 16px; }
+#join { background: var(--sand); }
+#lost { background: #5a3e3266; }
+#join[hidden], #lost[hidden] { display: none; }
+.card { position: relative; display: grid; gap: 14px; width: min(100%, 380px); padding: 22px; border-radius: 20px; background: var(--paper); box-shadow: var(--shade-lift); overflow: hidden; }
+.card h1, .card h2, .card p { margin: 0; line-height: 1.25; }
+.card h1 { font-size: 30px; }
+.card h2 { font-size: 21px; }
+.card p { line-height: 1.4; }
+.join-view { display: block; width: calc(100% + 44px); height: 120px; margin: -22px -22px 2px; }
+#why { padding-left: 0; }
+.is-warning #why { padding: 10px 12px; border-left: 5px solid var(--clay); border-radius: 8px; background: var(--cream); font-weight: 700; }
+#join label { display: grid; gap: 6px; font-weight: 700; }
+#join input { width: 100%; font: inherit; font-weight: 500; color: inherit; background: #fff; border: 2px solid #A08468; border-radius: var(--round); padding: 10px 14px; min-height: 48px; -webkit-user-select: text; user-select: text; }
+#join input:focus-visible { outline: 3px solid var(--clay); outline-offset: 2px; }
+#join input:disabled { background: var(--cream); }
+#go { background: var(--brick); color: var(--paper); font-weight: 700; min-height: 48px; }
+.is-joining #go { background: var(--sand); color: var(--bark); cursor: default; }
+.is-waiting #go { background: var(--sand); color: var(--bark); }
+.waiting { display: flex; gap: 8px; }
+.waiting i { width: 10px; height: 10px; border-radius: 50%; background: var(--clay); animation: wait 1.2s infinite; }
+.waiting i:nth-child(2) { animation-delay: .2s; }
+.waiting i:nth-child(3) { animation-delay: .4s; }
+@keyframes wait { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
+#other[hidden] { display: none; }
+#said { position: fixed; z-index: 3; top: calc(var(--safe-top) + 4px); left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; width: max-content; max-width: calc(100vw - 720px); pointer-events: none; }
+#said p { margin: 0; padding: 6px 14px; border-radius: 12px; background: var(--paper); box-shadow: var(--lift); font-size: 15px; animation: fade .2s ease-out; }
+#said .is-urgent { background: var(--danger); color: #fff; font-weight: 700; }
+#unsaved { position: fixed; z-index: 3; top: 24%; left: 50%; transform: translateX(-50%); margin: 0; max-width: 88vw; padding: 10px 16px; border-radius: 12px; background: var(--danger); color: #fff; font-weight: 700; pointer-events: none; }
+@media (max-width: 1100px) { #said { top: calc(var(--safe-top) + 130px); left: var(--edge); transform: none; justify-items: start; max-width: calc(100vw - 170px); } }
+@media (max-width: 600px) { #said { top: calc(var(--safe-top) + 210px); max-width: calc(100vw - 2 * var(--edge)); } }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<header id="top">
+  <button id="power" class="opens" type="button" title="Your power" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel">
+    <span class="level">Level <b id="level"></b></span>
+    <span class="growth"><span id="name"></span><em><u id="share"></u></em></span>
+    <i id="points" hidden><span id="pointsLeft"></span></i>
+  </button>
+  <div id="health" role="meter" aria-label="Health" aria-valuemin="0"><span class="health-bar"><u></u></span><b id="hp"></b></div>
+  <button id="craft" class="opens" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="making">Make <kbd>C</kbd></button>
+</header>
+<aside id="bag" aria-label="Goods"><div id="pack" class="goods"></div><div id="stores" class="goods"></div></aside>
+<p id="place"></p>
+<div id="guide"></div>
+<div id="holding" hidden>
+  <p class="held" role="status"><span>Placing <b id="heldName"></b></span> <span id="heldCount"></span><strong id="heldWhy" class="unseen"></strong></p>
+  <p id="heldHow"></p>
+  <button id="heldAway" type="button">Put away</button>
+</div>
+<div id="shade" hidden></div>
+<section id="making" class="sheet" role="dialog" aria-modal="true" aria-labelledby="makingTitle" hidden>
+  <header class="sheet-top"><h2 id="makingTitle">Make</h2><button data-close type="button" aria-label="Close" title="Close (Esc)"></button></header>
+  <div class="sheet-body" tabindex="-1"><div id="crafts"></div></div>
+</section>
+<section id="panel" class="sheet" role="dialog" aria-modal="true" aria-labelledby="panelTitle" hidden>
+  <header class="sheet-top"><h2 id="panelTitle">Your power</h2><button data-close type="button" aria-label="Close" title="Close (Esc)"></button></header>
+  <div class="sheet-body" tabindex="-1">
+    <div id="tree"></div>
+  </div>
+</section>
+<button id="mute" type="button">Turn sound off</button>
+<div id="touch"><button type="button" data-action="dash">Dash</button><button type="button" data-action="hit"><span id="hitWord">Hit</span></button></div>
+<p id="tip" role="status"></p>
+<div id="said" role="log" aria-label="What friends are doing"></div>
+<p id="unsaved" role="alert" hidden>The valley can't be saved just now. Look at the game's window on the computer that opened it.</p>
+<section id="lost" role="alertdialog" aria-labelledby="lostTitle" hidden>
+  <div class="card">
+    <h2 id="lostTitle">The valley went quiet</h2>
+    <p id="lostWhy" role="status"></p>
+    <p class="waiting" aria-hidden="true"><i></i><i></i><i></i></p>
+    <button id="leave" type="button">Stop trying</button>
+  </div>
+</section>
+<form id="join">
+  <div class="card">
+    <svg class="join-view" viewBox="0 0 360 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path fill="#F6EAD2" d="M0 0h360v120H0z"/><path fill="#E6C3A0" d="M210 70l50-46 30 22 24-16 46 40v50H210z"/><path fill="#A8B480" d="M0 74c60-34 120-26 190 0s120 18 170 4v42H0z"/><path fill="#86B3AA" d="M196 120c-6-20 30-24 22-44h16c14 20-14 26-4 44z"/><path fill="#5A3E32" d="M52 66h5v22h-5zM84 60h5v24h-5z"/><path fill="#5C6B2F" d="M54 34a17 17 0 1 1 0 34 17 17 0 0 1 0-34zM86 24a19 19 0 1 1 0 38 19 19 0 0 1 0-38z"/><path fill="#FFF8EA" d="M126 72h38v24h-38z"/><path fill="#C97758" d="M118 74l27-24 27 24z"/><path fill="#5A3E32" d="M140 82h10v14h-10z"/></svg>
+    <h1>One valley</h1>
+    <p id="why" role="status"></p>
+    <label>Your name <input id="called" maxlength="16" autocomplete="off" required></label>
+    <button id="go">Come in</button>
+    <button id="other" type="button" hidden>No, I'm someone new</button>
+  </div>
+</form>
+<script src="random.js"></script>
+<script src="icons.js"></script>
+<script src="laws.js"></script>
+<script src="bends.js"></script>
+<script src="shapes.js"></script>
+<script src="reactions.js"></script>
+<script src="movements.js"></script>
+<script src="powers.js"></script>
+<script src="training.js"></script>
+<script src="world.js"></script>
+<script src="map.js"></script>
+<script src="things.js"></script>
+<script src="crafts.js"></script>
+<script src="foes.js"></script>
+<script src="growth.js"></script>
+<script src="skills.js"></script>
+<script src="valley.js"></script>
+<script src="draw-ground.js"></script>
+<script src="draw-things.js"></script>
+<script src="draw-people.js"></script>
+<script src="draw-made.js"></script>
+<script src="draw-life.js"></script>
+<script src="draw-effects.js"></script>
+<script src="draw.js"></script>
+<script src="demos.js"></script>
+<script src="screen.js"></script>
+<script src="panel.js"></script>
+<script src="craft-panel.js"></script>
+<script src="guide.js"></script>
+<script src="sound.js"></script>
+<script src="controls.js"></script>
+<script src="news.js"></script>
+<script src="friends.js"></script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+const GROW_COSTS = [400, 1200, 2500, 4500, 7000, 10500, 15000, 20500, 27000];
+const GROW_COSTS_BEFORE = [100, 195, 325, 520, 715, 975, 1300, 1625, 2015];
+const GROW_PAYS = { tree: 1.8, log: 18, crop: 1.2, fish: 3.7, boulder: 5, ore: 6.5, hound: 8, archer: 10, brute: 18 };
+const GROW_FIRSTS = { kind: 25, region: 20 };
+const GROW_UNKNOWN = 4;
+
+const GROW = {
+  most: GROW_COSTS.length + 1,
+
+  standing(hero, costs = GROW_COSTS) {
+    let left = hero.earned ?? 0, level = 1;
+    for (const cost of costs) {
+      if (left < cost) return { level, left, cost };
+      left -= cost;
+      level++;
+    }
+    return { level, left: 0, cost: 0 };
+  },
+
+  repace(hero) {
+    if (hero.earned && hero.paced !== GROW_COSTS[0]) {
+      const { level, left, cost } = GROW.standing(hero, GROW_COSTS_BEFORE);
+      hero.earned = GROW_COSTS.slice(0, level - 1).reduce((sum, one) => sum + one, 0) + (cost ? left / cost : 0) * (GROW_COSTS[level - 1] ?? 0);
+    }
+    delete hero.paced;
+  },
+
+  levelOf(hero) { return GROW.standing(hero).level; },
+
+  shareOf(hero) {
+    const { left, cost } = GROW.standing(hero);
+    return cost ? left / cost : 1;
+  },
+
+  progressOf(hero) { return (GROW.levelOf(hero) - 1) / (GROW.most - 1); },
+  limitOf(hero) { return 0.8 + 0.6 * GROW.progressOf(hero); },
+  mightOf(hero) { return 1 + 0.6 * GROW.progressOf(hero); },
+  pointsOf(hero) { return GROW.levelOf(hero) - 1 - Object.keys(hero.skills ?? {}).reduce((spent, id) => spent + (hero.skills[id] ? skillCost(id) : 0), 0); },
+
+  pay(world, hero, what, amount = 1) {
+    if (!hero || !(amount > 0)) return 0;
+    const before = GROW.levelOf(hero);
+    let paid = (GROW_PAYS[what] ?? GROW_UNKNOWN) * amount;
+    paid += GROW.first(world, hero, what, GROW_FIRSTS.kind, `First ${what}!`);
+    const region = typeof MAP === "undefined" ? "" : MAP.regionAt(hero.x, hero.y);
+    if (region && region !== "home") paid += GROW.first(world, hero, `at ${region}`, GROW_FIRSTS.region);
+    hero.earned = (hero.earned ?? 0) + paid;
+    const level = GROW.levelOf(hero);
+    if (level > before) GROW.rise(world, hero, level);
+    return paid;
+  },
+
+  first(world, hero, name, bonus, words) {
+    hero.firsts ??= {};
+    if (hero.firsts[name]) return 0;
+    hero.firsts[name] = true;
+    if (words) world.mark({ type: "word", body: hero, text: words, tone: "react", life: 1.2 });
+    return bonus;
+  },
+
+  rise(world, hero, level) {
+    hero.limit = GROW.limitOf(hero);
+    world.mark({ type: "word", body: hero, text: `Level ${level}!`, high: true, life: 2 });
+    world.mark({ type: "pulse", x: hero.x, y: hero.y, r: 110, tone: "high", life: 0.8 });
+  },
+};

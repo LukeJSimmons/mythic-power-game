@@ -1,5 +1,255 @@
 # Ideas for the next version
 
+## The next prototype: one open world
+
+Being designed with Luke since 23 December 2026. Nothing is built. He makes the final decision on design, gameplay and implementation.
+
+**The idea:** powers are for more than fighting. Farming, chopping trees, fishing and travelling all answer to your power, so one that is weak in combat can shine elsewhere.
+
+Decided by Luke:
+
+- One big open world with no separate stages. It replaces the trips from town.
+- (Replaced on 28 December 2026 by the crafting loop below.) The goal is to grow your power. A shared home, things to build and an economy where players buy and sell give you a use for it.
+- Growth happens all the time, not only in fights.
+- Powers affect activities through physics: objects respond to the laws. Some handwritten responses are fine, but not necessary.
+- Everyone can do every activity. Your power changes how you do it and how good you are at it.
+- Combat lives by distance. The shared town is very safe. Further out are biomes, each with its own enemies.
+- Performance must be thought about from the start.
+- The first activities are woodcutting, farming, fishing and mining. Each should lean on different physics.
+- Power grows from results: crops harvested, trees felled, fish caught, ore mined, foes beaten. New places, creatures and feats pay a bonus. Using a power on nothing useful pays nothing.
+- (Replaced on 28 December 2026: there is no currency.) Trade starts with townsfolk, whose prices shift with supply. Trade between players comes later.
+- Each player has their own plot, around a town everyone builds together.
+- The world carries on while nobody plays, but only good things happen then. Nobody comes back to a ruined farm.
+- The same hit and dash do everything, in combat and out of it. No separate tool button.
+- Every level gives a skill point to spend on the tree.
+- No gear that changes strength. Crafting makes buildings, food, looks and conveniences.
+- Falling in the wild sends you home, and what you were carrying stays where you fell, to be fetched. Growth is never lost.
+- The map is planned by hand, with regions and landmarks, and rules fill in the trees, rocks and creatures.
+- For the prototype, up to about six friends share a world on Luke's computer, which catches up on missed time when it starts. The end goal is an online server that is always on, for many more people, so nothing should be built that only works for a few.
+
+Measured in version 7's engine, with rocks lying still and nobody fighting: 300 objects take 2.2 ms a step, 1,000 take 24 ms and 3,000 take 225 ms. A step must stay under 16.7 ms. The cause is that every object is checked against every other, and everything in a place is sent to every player in it.
+
+The first prototype is one valley, planned in `prototypes/8-one-valley/PLAN.md`, which also has the decisions on levels, the skill tree, biomes and the look.
+
+Still open for after it: how building and plots work, the other biomes, the full map's size, and the online server.
+
+## The game loop: stamped materials
+
+Talked through with Luke on 28 December 2026. Step 1 is built in `prototypes/9-stamped-materials` and not yet reviewed. Version 8 has none of it.
+
+### Decided by Luke
+
+- The long-term game is an MMO, with new players joining constantly. A single shared home project doesn't work as its goal.
+- There is no currency. The economy is crafting and resources only, and it is a large part of the loop: why you grow your power and how you use it.
+- There are levels of progression, and real reasons to upgrade your power besides getting stronger.
+- Levels are much harder to get than in version 8, up to about 100.
+- Level 100 takes about 100 hours of play for now, since players won't play for long yet. Later versions can make it longer.
+- Every level gives a skill point. Higher skills cost more points.
+- Skills are all-or-nothing: points bank until you can afford one.
+- The backbone is stamped materials: your power marks materials that others need. A frontier to climb comes second.
+- New areas must reward players beyond opening the next area.
+- You return to a region to bring a piece of its physics home to your plot.
+- Those home gifts can be traded, like keys.
+- Craftables matter through workshop chains: stations that refine area materials. Your power is left untouched.
+- Stations are in both places: simple ones on your own plot, and the joining table, which puts two marks in one material, in town.
+- Region keys can be traded or gifted, so a newcomer can get into a high region. Danger is what holds them back.
+- Players aren't given explicit instructions for reaching the next area, and mustn't get stuck working it out.
+- Recipes are found in the world, and the journal tracks them. Receiving an item also teaches its recipe.
+- Trading with players is the ideal way to get another mark.
+- An exchange also trades a large amount of one marked material for a little of another, such as 50 light wood for 1 sticky wood. While the group of players is small, it also sells the higher grades that keys need, at a steep price. Its balance needs care.
+- Steal's plain dash hands the stolen amount to what it hits, instead of only returning it, so Steal can make both marks. The first foe or thing the dash touches takes everything, for about 4.5 seconds, and the owners get theirs back. A dash that touches nothing returns it.
+- A mark is read just before the breaking blow bends anything, so that blow can't undo it.
+- The Deliver fork will need replacing.
+- Hits damage ghostly things you gather, but still pass through ghostly foes.
+- Region materials such as reeds, cloud wool and sky iron can't be marked. They're plain ingredients.
+- In the first trial (step 1), each recipe slot accepts several marks, so any mix of powers can play.
+- Marks are sorted into groups of four or five that can stand in for each other in a recipe. Each marked material stays its own item, unique to its law.
+  - Airy: light, bouncy, ghostly, quiet, tiny
+  - Sturdy: heavy, immovable, huge, tall, limp
+  - Clinging: sticky, pulling, sharp, slow, flat
+  - Swift: slippery, fast, repelling, blunt, loud
+- Marks your group can't make are covered by trading large amounts of marked material for others in town.
+- Step 1 includes a simple fixed-rate exchange: a large amount of one mark buys a little of another. The rate is 10 for 1, steep enough that asking a friend is clearly the better bargain. It trades within one material only (wood buys only wood), so every gathering job stays worth doing.
+- Step 1's three recipes, by mark group, so that every law can fill three of the six slots:
+  - Raft: airy wood and clinging wood
+  - Springboard: airy wood and sturdy stone
+  - Trail meal: swift fish and clinging food
+- Each of those recipes takes 5 of each mark. A make gives one raft, one springboard or three trail meals.
+- Step 1 is built in this order: the Steal and ghostly changes, marks on goods, a marked inventory, private storage, the three recipes, then the swap chest and exchange.
+- Step 2 includes polishing the inventory and crafting.
+- Crafted items, such as rafts and workbenches, go into your inventory, and are used or placed from there, not from the crafting panel. This is part of step 2.
+
+### Proposed by Claude, not yet approved
+
+**Marks.** Goods keep what your law had done to their source when it broke, such as light wood or sticky wood. Ten laws in two directions give 20 marks, and five materials give 100 marked goods.
+
+**Ghostly harvest.** This covers trees, boulders (with their ore), logs, crops and fish. Buried seeds, which are also ghostly, stay untouchable. A hit damages a ghostly thing but doesn't shove it.
+
+**Grade.** How strong a mark is, from 1 to 5. Your level sets the highest you can make, and how far you pushed the material sets what you get.
+
+**The level curve.** Every level takes at least 5 minutes, and each takes about a minute longer than the one before. Times are targets: the growth points need setting from how fast people really earn.
+
+| Level | Time for that level | Total time | Unlocks |
+|---|---|---|---|
+| 2 | 6 min | 6 min | First skill point |
+| 10 | 15 min | 1.5 hours | Grade 2 |
+| 30 | 37 min | 10.5 hours | Grade 3, and marking ore |
+| 60 | 70 min | 38 hours | Grade 4 |
+| 90 | 104 min | 82 hours | Grade 5, for masterworks |
+| 100 | 115 min | 100 hours | A title or look |
+
+Levels between these also give small gains in yield. Combat strength grows gently, so a newcomer can still fight beside a veteran.
+
+**Skill costs.** The five skills of a branch cost 1, 3, 7, 13 and 20 points. A branch costs 44 and five cost 220, so 99 points finish two with 11 over. Points stay movable. You can pin the skill you're saving for and watch it fill. The fourth and fifth skills of each branch don't exist yet, and each needs Luke's approval.
+
+**Recipes** ask for a mark and a lowest grade, not a supplier, and some slots accept more than one mark. These ten use each of the 20 marks once, so every law is wanted twice, once in each direction. Each needs two different laws, everything runs out, and none adds strength. They're new recipes, so each needs Luke's approval. Version 8's recipes could stay as they are, using unmarked goods.
+
+| Recipe | Needs | What it does | Lasts |
+|---|---|---|---|
+| Raft | light wood, sticky wood | Crosses the lake | Wears out |
+| Haul sled | slippery fish (oil), flat wood | Drags a big load home | Wears out |
+| Springboard | bouncy wood, immovable stone | Gets you up cliffs | Wears out |
+| Padded satchel | limp wood (fibre), blunt stone | Keeps your goods when you fall | Used by a fall |
+| Trail meal | quiet fish, huge food | Lets you slip past foes | Eaten |
+| Quick seeds | tiny food, fast food | Grows a crop while you wait | Planted |
+| Fish rattle | loud wood, pulling fish | Draws shoals to you | Wears out |
+| Ridge boots | heavy stone, sharp ore | Hold you in the wind | Wears out |
+| Ward post | repelling ore, tall wood | Makes a safe camp in the wild | Burns down |
+| Seam lantern | ghostly ore, slow food (wax) | Opens a way into hidden caves | Burns out |
+
+The last three need marked ore, so they wait for someone at level 30. For a first trial: the raft, the trail meal and the springboard.
+
+**Regions.** You see each region before you can reach it, so each sits just past a place you know. Version 8's valley stays as it is, in the middle. Danger rises outward.
+
+```text
+                      THE DEEP WILD
+                            |
+   HIGH SHELF  ---  wood ........... windy ridge  ---  GALE RIDGE
+   (cliffs)          .                   .
+                     .                   .
+                  fields ---- river ---- meadow
+                     .          |          .
+                    HOME        |      rocky hill  ---  THE HOLLOWS
+                                |                       (under the hill)
+                           STILLWATER
+                        (where the river ends)
+```
+
+| Region | From home, on foot | Key, and when it can be made | What you see first | Its physics | What it teaches | Only found there |
+|---|---|---|---|---|---|---|
+| Stillwater, a great lake | 1 min | Raft, grade 1 | An island with smoke | Currents carry everything | Things move without you, so set up ahead | Reeds, pearls |
+| The High Shelf | 1.5 min | Springboard, grade 2 (level 10) | Reeds of cloud above the cliff | Thin air, things drift and fall slowly | Falling, height, moving big loads down | Cloud wool |
+| Gale Ridge | 2 min | Ridge boots, grade 3 (level 30) | A glint of iron across a gap | Wind sweeps light things away | Anchoring yourself and your prey | Sky iron |
+| The Hollows | 2 min | Seam lantern, grade 3 (level 30) | A humming crack in the hill | Dark, and sound carries | Sound and stealth | Glowstone |
+| The Deep Wild | 3 min | Ward post, grade 4 (level 60) | Tracks too large to explain | Fierce foes that act together | Fighting and holding ground together | Hides, relics |
+
+A key's grade sets when it can first be made, so there are no separate level gates. Walking times are targets to test. After a first visit, a shortcut such as a ferry, lift or beacon saves the walk. A newcomer can gather a region's material, but marks ordinary goods only at their own grade, so high recipes still need veterans.
+
+Each region's material improves life somewhere else, so old regions stay busy. Areas may also give looks, titles, rare creatures, faster travel, and relics that let you buy the fourth and fifth skills of a branch: you find the relic, then spend the points.
+
+**Workshops.** Three steps at most: gather a marked material, refine it at a station, assemble it. Refining keeps the mark.
+
+| Station | Makes | Improved by |
+|---|---|---|
+| Sawbench | Planks and beams | Sky iron |
+| Loom | Cloth and rope | Reeds |
+| Kiln | Brick, glass, metal | Glowstone |
+| Drying rack | Preserved food | Cloud wool |
+| Joining table | Two marks in one material | Relics |
+
+You work a station with your own hit, so your law changes how you use it. A joined material takes the lower of its two grades, needs two different laws, and never holds more than two marks. Refining takes a few hits, and only runs while you're away once you have a wind vane. Early recipes use one station.
+
+One chain: a grip player's limp wood becomes limp cloth at the loom, a friend adds light at the joining table, and the light, limp cloth makes a sail that takes your raft to the far islands.
+
+**Home gifts.** Each region gives your plot something that saves time, grows new things or carries more, and never changes your power. Each is earned by doing what the region teaches, in a way any law can manage, and can be earned again, so explorers supply those who would rather trade.
+
+| Gift | How you earn it | What it does | Wears how | Kept going with | Upgrades to |
+|---|---|---|---|---|---|
+| Spring stone (Stillwater) | Set a catch in the current and let it drift to you | A channel floats goods between two stations | Channels silt up | Pearls | Branching channels, then a fish pond |
+| Cloud wool hoist (High Shelf) | Lower a heavy bale down the cliff unbroken | Lifts loads between levels | Rope frays | Cloud wool | Longer reach, then a second floor |
+| Wind vane (Gale Ridge) | Anchor yourself and pry it loose in a storm | Runs a station while you're away | Blades bend | Sky iron | Two stations, then a whole chain |
+| Glowstone (The Hollows) | Follow sound to it and leave without waking what lives there | Crops grow at night | Light dims | Glowstone shards | Dark-loving crops, then a lantern for the wild |
+| Young creature (The Deep Wild) | Hold a den through a night attack | Hauls loads | Tires | Food made with hides | Guards your camp, then travels with you |
+
+Gifts wear with use, never with time, and so does anything else that wears out, including a ward post. A vane wears only while it's turning a station. Upgrades are tradeable parts, built at a station from the region's material and a marked material from elsewhere. Visiting still gives what can't be traded: the journal page, and a look or title.
+
+**Finding recipes.** Never tell players what to do; always show them what they're missing. Each key has one wreck, somewhere you can already reach, with a visible reason for every mark. Smaller recipes are found the same way, where they'd be useful: sled tracks and a broken runner, a torn satchel below a drop, a cold campfire.
+
+| Key | Where you find it | What you see | What it tells you |
+|---|---|---|---|
+| Raft | River's end | A pale deck, lashings gone stringy and tacky | Something that floats, something that clings |
+| Springboard | Foot of the cliff in the wood | A snapped plank on a half-buried block | A plank that springs, a base that won't budge |
+| Ridge boots | Gap beyond the windy ridge | One boot: a stone sole with cutting cleats | Weight to hold you, an edge to bite |
+| Seam lantern | Crack in the rocky hill | A lamp you can half see through, one long wax drip | Glass that passes through rock, wax that burns slowly |
+| Ward post | Northern edge of the wood | A tall post, debris pushed into a ring around it | Height to be seen, a head that pushes things away |
+
+A journal page is a silhouette once glimpsed, shows its slots as qualities once examined, names the station when you hold everything, and stays after making so it can be pinned again. One page can be pinned. Tapping a slot shows how you last got that material, and a mark you can't make points to the exchange or the town board. Pages are grouped by what the thing does, only discovered ones show beside a few silhouettes, and each mark has one icon and colour everywhere.
+
+In playtests, ask "what are you working towards?" without helping. If someone can't say, a clue is missing.
+
+**Demand.** Meals, expedition supplies and worn-out gear get used up. High recipes still need some grade 1 marks, so newcomers have customers. Crafted gear may change where you can go and what you can gather, but never strength.
+
+**Trading with players.** A swap chest in town, where an offer can be taken while you're away.
+
+**The exchange.** In a small group it sells only as high as a key asks: grade 2 for the springboard, 3 for the boots and lantern, 4 for the ward post. Each grade costs more steeply, and the higher grades are switched off once there are enough players. It always loses, so going round in circles never pays. Wood buys only wood, and fish only fish. The rate is fixed, and set by timing how long gathering takes: perhaps ten times as long to buy a mark as to make it.
+
+**Smallest test.** A few marks, three recipes, a swap chest, and friends with different laws. See whether they ask each other for things.
+
+**What version 8 needs reworked.** From a quick pass over its code.
+
+| Feature | Today | What it needs |
+|---|---|---|
+| Inventory | A plain count of five goods | Each stack records mark, grade and sometimes a second mark: 500 single-mark kinds before joined or region materials. Sorting, filtering by mark, and a view of what fits the pinned recipe |
+| Gathering | Pieces carry only a kind and a count, and some goods go straight into the pack | Read the law's strength as something breaks and carry it with the goods. Changes wear off, so timing matters |
+| Home storage | One pool shared by everyone | Private storage for each player, or nothing is worth trading |
+| Guide and "Next" line | Gives direct instructions | Keep the control tips, and replace the goals with wrecks and journal pages |
+| Crafting | 20 recipes from one panel | Stations, refining, wear, and recipes hidden until found |
+| Levelling | 10 levels | 100, with new costs. Existing saves need converting or clearing |
+| Skills | 16 skills costing 1 or 2 points | New costs, then the fourth and fifth tiers |
+| Journal and map | 15 finds and a fixed map | Recipe pages, five regions and shortcuts |
+| Saving and joining | A character is claimed by name, on trust | Something safer, once players own tradeable goods |
+| Power overview | Shows the hit, dash and two ways of changing things | Say which two marks the power makes |
+| World view | Shows changes on things | Show a thing's mark and grade before it breaks |
+
+New, with nothing to build on: the swap chest, town board, exchange, plots and home gifts. Combat, the hit and the dash can stay as they are.
+
+Start with marks on gathered goods, then the inventory to hold them. With three recipes and a swap chest, that's the smallest test.
+
+**Implementation plan.** Large steps in order. Each ends in something Luke can play before the next begins.
+
+Token estimates are rough and could easily be half or double. They're scaled from 23 December 2026, when version 8 was built and polished: about 1.5 million output, 9 million fresh input and 205 million cached input tokens, mostly on Opus 5.6 across many parallel sessions, for about 13,000 lines with tests. Fewer parallel sessions should cost less.
+
+| Step | What it delivers | Output | Fresh input | Cached input |
+|---|---|---|---|---|
+| 0. Groundwork | Test that every bend makes both marks, and settle whether region materials can be marked | 30–80k | 0.2–0.5M | 4–10M |
+| 1. Smallest test | Marks on goods, a basic marked inventory, private storage, three recipes, a swap chest and a simple exchange | 200–350k | 1.2–2M | 25–45M |
+| 2. Inventory | Full inventory, private storage, marks and grades visible in the world, polish for the inventory and crafting, and crafted items held in the inventory | 200–350k | 1.2–2M | 25–45M |
+| 3. Levels | Levels to 100, grades, new skill costs | 100–200k | 0.6–1.2M | 13–26M |
+| 4. Workshops | Stations, refining, joined marks, wear | 250–400k | 1.5–2.4M | 33–52M |
+| 5. Discovery | Wrecks and journal pages in place of instructions | 200–300k | 1.2–1.8M | 26–39M |
+| 6. Trading | The full exchange (higher grades) and town board | 100–200k | 0.6–1.2M | 13–26M |
+| 7. First region | Stillwater, with its key, physics and materials, and what later regions reuse | 300–500k | 1.8–3M | 39–65M |
+| 8. Plots and gifts | Personal plots and the first home gift | 250–450k | 1.5–2.7M | 33–59M |
+| 9. Four more regions | The other regions, keys and gifts, one at a time | 800k–1.4M | 5–8M | 100–180M |
+| 10. New skills | The fourth and fifth skill of each branch, once approved | 200–350k | 1.2–2M | 26–45M |
+| 11. Online server | Accounts, an always-on world, many players | 500k–1M | 3–6M | 65–130M |
+| **Total** | | **3.1–5.6M** | **19–33M** | **400–720M** |
+
+Steps 0 and 1 are the ones to commit to: friends playing step 1 will show whether the rest is worth building. Step 11 is the least certain. Check actual usage after step 1 and rescale the others.
+
+### Open
+
+- How many growth points each level costs, to match the times above.
+- Whether saving up for the dearest skills takes too long.
+- Whether these recipes are all worth wanting, or some players draw a poor power.
+- Ghostly marks. A scripted test on 28 December 2026 (trees and boulders, plain versions of the 10 bends, rush only) found all bends reach both marks except Steal, and Steal does with the new dash. A fully ghostly thing can't be hit today; the decision above to let harvest blows land fixes that. Forks, other movements, crops and fish weren't tested.
+- How bends change the way a player marks.
+- The padded satchel could make falling a fast way home for a newcomer with gifted keys. Claude suggests it saves only about a quarter of your load, and is used up.
+- How plots work when players join constantly. A plot you enter through your own gate would avoid running out of land.
+- Whether the price alone paces regions in a small group, since the exchange lets marked ore be bought before anyone reaches level 30.
+- What unlocks between levels 30 and 60, and 60 and 90, which are long quiet stretches.
+- Whether everyone still builds the town together, as the earlier list says, or it's simply there.
+
 ## Chosen: laws and bends
 
 Luke played all nine powers on 22 December 2026 and loves this direction. `prototypes/4-laws-and-bends` is frozen; expansion happens in `prototypes/5-more-laws-and-bends`. Luke approves every law, bend or other part before it is added.
@@ -34,8 +284,8 @@ Decided by Luke:
 - New players begin with all five parts, but weak. Growth pushes their law further and adds forks, which are choices that change how a part plays.
 - Version 5 has the first forks, two for each bend: Hoard or Deliver (Steal), Leash or Puppets (Bind), Snap or Undertow (Tide), Patience or Overflow (Store), Shadow or Traps (Place), Jump across or Host (Spread). Luke approved them but has not played them yet.
 - The forks and growth slider are paused until there is a game loop and real levelling to earn them in.
-- The loop: players share a town and go on short trips from it, then come home stronger. What brings them back is their power growing.
-- Growth happens during fights, so players see it. Every foe that falls fills the same amount for everyone on the trip. Choices and reading wait until the fight ends.
+- (Replaced on 23 December 2026 by the open world.) The loop: players share a town and go on short trips from it, then come home stronger. What brings them back is their power growing.
+- (Replaced on 23 December 2026: growth happens all the time.) Growth happens during fights, so players see it. Every foe that falls fills the same amount for everyone on the trip. Choices and reading wait until the fight ends.
 - A failed trip keeps whatever growth was earned. Finishing gives a good extra helping.
 - Each level costs exponentially more than the last, so friends at different levels can play together and the newer one catches up.
 - Open: pushing the law further makes a power look bolder but barely stronger. In scripted fights a grown player fells 7 to 15% more foes than a new one, and no more with solidity.
