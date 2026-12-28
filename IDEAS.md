@@ -35,7 +35,7 @@ Still open for after it: how building and plots work, the other biomes, the full
 
 ## The game loop: stamped materials
 
-Talked through with Luke on 28 December 2026. Step 1 is built in `prototypes/9-stamped-materials` and not yet reviewed. Version 8 has none of it.
+Talked through with Luke on 28 December 2026. Step 1 is built in `prototypes/9-stamped-materials` and not yet reviewed. Step 2 is built in `prototypes/10-inventory`. Version 8 has none of it.
 
 ### Decided by Luke
 
@@ -77,7 +77,17 @@ Talked through with Luke on 28 December 2026. Step 1 is built in `prototypes/9-s
 - Each of those recipes takes 5 of each mark. A make gives one raft, one springboard or three trail meals.
 - Step 1 is built in this order: the Steal and ghostly changes, marks on goods, a marked inventory, private storage, the three recipes, then the swap chest and exchange.
 - Step 2 includes polishing the inventory and crafting.
-- Crafted items, such as rafts and workbenches, go into your inventory, and are used or placed from there, not from the crafting panel. This is part of step 2.
+- Crafted items, such as rafts and workbenches, go into your inventory. You can place, eat or wear them from there or from beside Make, since going from one panel to the other was cumbersome. This replaces the earlier rule that they're only used from the inventory.
+- Grades show nothing until step 3.
+- The inventory is its own Bag panel, opened separately from Make, and one key uses your last item again.
+- You can pin a recipe, and the Bag can show only what fits it.
+- The Bag is a centred window with a grid of slots. It opens on what you're carrying, with what's at home behind a second tab.
+- Made items and materials share one grid. You drag tiles to reorder them, and see where one will land.
+- The Bag has no sort or mark filters: they were more confusing than helpful. This drops the sorting and mark filtering planned for step 2.
+- Tiles and buttons have names, not icons alone.
+- Make stays a left panel.
+- Why something can't be made or eaten shows as a fading popup just above the button you pressed.
+- A marked thing in the world shows a small badge. Only the one you're aiming at shows the mark's name, since names on everything got messy, and players mustn't have to rely on icons or colours to identify a mark.
 
 ### Proposed by Claude, not yet approved
 
