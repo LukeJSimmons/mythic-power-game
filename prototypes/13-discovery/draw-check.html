@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Drawing check</title>
+<style>html, body { margin: 0; height: 100%; overflow: hidden } canvas { width: 100vw; height: 100vh; display: block }</style>
+<canvas></canvas>
+<script src="random.js"></script><script src="laws.js"></script><script src="bends.js"></script><script src="shapes.js"></script><script src="reactions.js"></script><script src="movements.js"></script><script src="powers.js"></script><script src="training.js"></script><script src="world.js"></script>
+<script src="map.js"></script><script src="things.js"></script><script src="crafts.js"></script><script src="foes.js"></script><script src="growth.js"></script><script src="skills.js"></script>
+<script src="draw.js"></script><script src="draw-ground.js"></script><script src="draw-things.js"></script><script src="draw-people.js"></script><script src="draw-made.js"></script><script src="draw-life.js"></script><script src="draw-effects.js"></script>
+<script>
+const place = new URLSearchParams(location.search);
+const checkRandom = (() => { let seed = 7; return () => paintNoise(++seed, 5); })();
+const checkSpot = { x: Number(place.get("x")) || MAP.start.x, y: Number(place.get("y")) || MAP.start.y };
+let checkId = 0;
+const checkBody = (kind, x, y, extra = {}) => ({ id: ++checkId, kind, x, y, z: 0, vx: 0, vy: 0, r: 16, baseR: 16, scale: 1, tall: 0, facing: 0, dials: {}, timers: {}, hp: 10, maxHp: 10, windupLeft: 0, ...extra });
+const dial = (level) => ({ weight: { level } });
+const { x: cx, y: cy } = checkSpot;
+const hero = checkBody("hero", cx, cy, { facing: 0.4, power: { shape: SHAPES.cone } });
+const bodies = [hero];
+const put = (kind, dx, dy, extra) => bodies.push(checkBody(kind, cx + dx, cy + dy, extra));
+const isSheet = place.has("laws");
+if (!place.has("bare") && !isSheet) {
+  put("hero", -90, 60, { facing: 3 }); put("hero", 60, 110, { z: 40 }); put("hero", 130, 110, { down: true });
+  put("log", -260, -80, { z: 70, facing: -0.2, r: 40, dials: dial(-1) }); put("log", -420, 60, { facing: 1.1 });
+  put("hound", 180, -20, { isHostile: true, dials: dial(1), hp: 6 }); put("hound", 300, 60, { isHostile: true, facing: 3 });
+  put("archer", 380, -60, { isHostile: true, facing: 2.8, ranged: true, windupLeft: 0.2, windup: 0.6 });
+  put("brute", 260, -190, { isHostile: true, facing: 1.6, r: 40, reach: 60, windupLeft: 0.3, windup: 0.8 });
+  put("shot", 300, 0, { vx: -200, vy: 20, z: 20 }); put("stone", 40, -60, { z: 12 });
+  put("boulder", -180, 200, { ore: true, size: 1.3, hp: 4, dials: dial(-0.8) }); put("boulder", -60, 230, { size: 0.9 });
+  ["wood", "food", "fish", "stone", "ore"].forEach((item, i) => put("chunk", 60 + i * 45, 200, { item }));
+  put("stump", -340, 170); put("fish", -480, 200, { facing: 1 });
+  put("tree", -520, -40, { look: "round" }); put("tree", -580, -120, { look: "pine" }); put("tree", 480, 120, { look: "pine", tall: 1, dials: dial(1) }); put("tree", 560, 60, { tall: -1, dials: dial(-1) });
+  put("tree", 420, 220, { ghost: true }); put("tree", 540, 240, { lean: 0.7, leanAngle: 0 }); put("tree", -470, 260, { scale: 1.5 });
+  ["bench", "campfire", "fence", "lantern", "springboard", "cart", "sprinkler", "fishtrap", "windbreak", "scarecrow", "mystery", "raft", "planks"].forEach((kind, i) => put(kind, -480 + i * 85, -330 + (i > 10 ? 20 : 0), { made: true, r: madeDrawing(kind)[0], baseR: madeDrawing(kind)[0], angle: 0.2 }));
+  Object.assign(bodies[1], { looks: { head: "strawHat", cloak: "mossCloak" } });
+  Object.assign(bodies[2], { looks: { head: "flowerCrown", back: "scarf", cloak: "emberCloak" } });
+  hero.placing = { id: "fence", kind: "fence", x: cx + 20, y: cy - 110, angle: 0.4, ok: true };
+  bodies[1].placing = { id: "cart", kind: "cart", x: cx - 160, y: cy - 20, angle: 0, ok: false };
+  [["weight", 1], ["weight", -1], ["speed", 1], ["speed", -1], ["height", 1], ["height", -1]].forEach(([law, level], i) => ["tree", "boulder", "fence"].forEach((kind, j) => put(kind, -620 + i * 75, 380 + j * 110, { pace: 1, made: kind === "fence", tall: law === "height" ? level : 0, dials: { [law]: { level } } })));
+  for (let i = 0; i < 40; i++) put("crop", -200 + (i % 10) * 26, 300 + Math.floor(i / 10) * 44, { ripe: i / 40, r: 9, dials: i > 32 ? dial(1) : {} });
+  [1, 0.4, -0.4, -1].forEach((edge, i) => ["hound", "boulder", "tree", "log", "crop", "archer", "brute", "hero", "chunk"].forEach((kind, j) => put(kind, -330 + j * 95, 420 + i * 115, { edge, ripe: 1, item: "stone", isHostile: ["hound", "archer", "brute"].includes(kind), dials: { sharpness: { level: edge } } })));
+  for (let i = 0; i < 5; i++) put("soil", 90 + i * 26, 300);
+}
+if (isSheet) {
+  const kinds = ["tree", "crop", "fish", "boulder", "log", "chunk", "hound", "archer", "brute", "hero"], tops = { hound: 24, archer: 18, brute: 38, tree: 20, boulder: 24, log: 17, crop: 13, fish: 10, chunk: 8, hero: 16 };
+  const chosen = (place.get("laws") || Object.keys(LAWS).join(",")).split(","), much = Number(place.get("much")) || 1;
+  chosen.flatMap((law) => [[law, -much], [law, much]]).forEach(([law, level], row) => kinds.forEach((kind, i) => {
+    const r = tops[kind], body = checkBody(kind, cx - 540 + i * 120, cy - 60 + (row - chosen.length + 0.5) * 195, { facing: kind === "hero" ? 0.6 : 0, ripe: 1, item: "wood", isHostile: ["hound", "archer", "brute"].includes(kind), r, baseR: r, mass: 1, baseMass: 1 });
+    if (place.has("plain")) return bodies.push(body);
+    Object.assign(body, { pace: 1, walk: 1, gravity: 1, lift: 0, pull: 0, bounce: 0.4, impact: 1, flung: 1, hold: 1, spring: 1, toughness: 1, slick: 0, sticky: 0, edge: 0, bite: 1, noise: 0, dials: { [law]: { level, target: level, until: 1e9 } } });
+    LAWS[law].shape(body, level);
+    body.r = r * body.scale;
+    if (body.lift > 0) body.z = body.lift;
+    bodies.push(body);
+  }));
+  hero.x -= 5000;
+}
+if (place.has("map") && MAP.things) for (const { kind, x, y, ...extra } of MAP.things(checkRandom)) if (Math.abs(x - cx) < 1000 && Math.abs(y - cy) < 900) bodies.push(checkBody(kind, x, y, extra));
+const world = { time: 0, hero, players: bodies.filter(({ kind }) => kind === "hero"), bodies, marks: [], jolt: 0, waitFor: () => 1, gust: place.has("gust") ? { angle: 0.3, strength: 1, from: 1, until: 1e9 } : null, has: () => false, areaOf: (one, angle, distance) => SHAPES.cone.area(one, angle, distance, 1, false) };
+const marks = () => [
+  { type: "word", body: bodies[4] ?? hero, text: "light", high: false, life: 1 }, { type: "word", body: hero, text: "Crash!", tone: "react", life: 1 },
+  { type: "flow", from: hero, to: bodies[6] ?? hero, tone: "high", life: 1 }, { type: "number", x: cx + 180, y: cy - 20, z: 40, text: 12, foe: true, life: 1 },
+  { type: "pulse", x: cx - 90, y: cy + 60, r: 60, tone: "react", life: 1 }, { type: "pulse", x: cx + 100, y: cy + 260, r: 60, tone: "shock", life: 1 },
+  { type: "lob", from: hero, to: { x: cx + 200, y: cy + 120 }, life: 1 }, { type: "area", points: world.areaOf(hero, -0.5).points, tone: "power", life: 1 },
+  { type: "dust", x: cx - 40, y: cy + 10, r: 14, life: 1 }, { type: "fan", x: cx + 300, y: cy + 60, angle: 3, reach: 60, width: 0.8, tone: "foe", life: 1 },
+];
+const painter = new Painter(document.querySelector("canvas"));
+if (isSheet) {
+  painter.follow = () => { painter.zoom = Number(place.get("zoom")) || 1; painter.camera = { x: cx, y: (cy - 60) * PAINT_SQUASH - 30 }; };
+  world.marks = [];
+}
+const spent = [];
+function frame() {
+  world.time += 1 / 60;
+  if (!place.has("bare") && !isSheet && world.time % 1 < 1 / 60) world.marks = marks().map((mark) => ({ ...mark, born: world.time }));
+  const from = performance.now();
+  painter.draw(world, { aim: 0.4, distance: 200 });
+  spent.push(performance.now() - from);
+  if (spent.length > 60) spent.shift();
+  window.checkReport = { bodies: painter.seen(world, painter.view()).length, ms: spent.reduce((a, b) => a + b, 0) / spent.length };
+  if (!place.has("still")) requestAnimationFrame(frame);
+}
+for (let i = 0; i < 25; i++) frame.call(null, (place.has("still") || place.set("still", 1)));
+place.delete("still"); requestAnimationFrame(frame);
+</script>

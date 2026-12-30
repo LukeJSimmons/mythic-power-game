@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>One valley</title>
+<link rel="stylesheet" href="page.css">
+<link rel="stylesheet" href="panel.css">
+<link rel="stylesheet" href="craft-panel.css">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<header id="top">
+  <button id="power" class="opens" type="button" title="Your power" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel">
+    <span class="level">Level <b id="level"></b></span>
+    <span class="growth"><span id="name"></span><em><u id="share"></u></em></span>
+    <i id="points" hidden><span id="pointsLeft"></span></i>
+  </button>
+  <div id="health" role="meter" aria-label="Health" aria-valuemin="0"><span class="health-bar"><u></u></span><b id="hp"></b></div>
+  <button id="craft" class="opens" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="making">Make <kbd>C</kbd></button>
+  <button id="openKit" class="opens" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="kit">Bag <kbd>B</kbd></button>
+</header>
+<aside id="bag" aria-label="Goods"><div id="pack" class="goods"></div><div id="stores" class="goods"></div></aside>
+<p id="place"></p>
+<div id="guide"></div>
+<div id="holding" hidden>
+  <p class="held" role="status"><span>Placing <b id="heldName"></b></span> <span id="heldCount"></span><strong id="heldWhy" class="unseen"></strong></p>
+  <p id="heldHow"></p>
+  <button id="heldAway" type="button">Put away</button>
+</div>
+<div id="shade" hidden></div>
+<section id="making" class="sheet" role="dialog" aria-modal="true" aria-labelledby="makingTitle" hidden>
+  <header class="sheet-top"><h2 id="makingTitle">Make</h2><button data-close type="button" aria-label="Close" title="Close (Esc)"></button></header>
+  <div class="sheet-body" tabindex="-1"><div id="crafts"></div></div>
+</section>
+<section id="kit" class="sheet" role="dialog" aria-modal="true" aria-labelledby="kitTitle" hidden>
+  <header class="sheet-top"><h2 id="kitTitle">Bag</h2><button data-close type="button" aria-label="Close" title="Close (Esc)"></button></header>
+  <div class="sheet-body" tabindex="-1"><div id="carried"></div></div>
+</section>
+<section id="panel" class="sheet" role="dialog" aria-modal="true" aria-labelledby="panelTitle" hidden>
+  <header class="sheet-top"><h2 id="panelTitle">Your power</h2><button data-close type="button" aria-label="Close" title="Close (Esc)"></button></header>
+  <div class="sheet-body" tabindex="-1">
+    <div id="tree"></div>
+  </div>
+</section>
+<button id="mute" type="button">Turn sound off</button>
+<section id="again" class="menu-part">
+  <h3>Start again</h3>
+  <p id="againWhy">A new power, a new valley, back to level 1.</p>
+  <div class="menu-row"><button id="fresh" type="button">Start again</button><button id="freshSure" type="button" class="is-danger" hidden>Yes, start again</button><button id="freshNot" type="button" hidden>Keep this one</button><button id="bringBack" type="button" hidden>Bring back my last valley</button></div>
+</section>
+<section id="testing" class="menu-part" hidden>
+  <h3>Testing</h3>
+  <p>For Luke. Players don't see this.</p>
+  <div id="tries"></div>
+  <div class="menu-row"><button id="try" type="button">Try this power</button><button id="up" type="button">Gain a level</button></div>
+</section>
+<div id="touch"><button type="button" data-action="dash">Dash</button><button type="button" data-action="hit"><span id="hitWord">Hit</span></button></div>
+<p id="tip" role="status"></p>
+<p id="broken" role="alert" hidden></p>
+<script src="random.js"></script>
+<script src="icons.js"></script>
+<script src="laws.js"></script>
+<script src="bends.js"></script>
+<script src="shapes.js"></script>
+<script src="reactions.js"></script>
+<script src="movements.js"></script>
+<script src="powers.js"></script>
+<script src="training.js"></script>
+<script src="world.js"></script>
+<script src="map.js"></script>
+<script src="marks.js"></script>
+<script src="things.js"></script>
+<script src="crafts.js"></script>
+<script src="stations.js"></script>
+<script src="regions.js"></script>
+<script src="plots.js"></script>
+<script src="pages.js"></script>
+<script src="trade.js"></script>
+<script src="bag.js"></script>
+<script src="foes.js"></script>
+<script src="growth.js"></script>
+<script src="skills.js"></script>
+<script src="valley.js"></script>
+<script src="draw-ground.js"></script>
+<script src="draw-things.js"></script>
+<script src="draw-people.js"></script>
+<script src="draw-made.js"></script> <script src="draw-life.js"></script>
+<script src="draw-effects.js"></script>
+<script src="draw-sites.js"></script>
+<script src="draw.js"></script>
+<script src="demos.js"></script>
+<script src="screen.js"></script>
+<script src="panel.js"></script>
+<script src="bag-panel.js"></script>
+<script src="trade-panel.js"></script>
+<script src="craft-panel.js"></script>
+<script src="guide.js"></script>
+<script src="sound.js"></script>
+<script src="controls.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

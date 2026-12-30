@@ -1,0 +1,76 @@
+const STATION = { work: 3, load: 5, most: 12, reeds: 10, reeded: 1.6 };
+const STATION_MAKES = { sawbench: { wood: "planks" }, loom: { wood: "cloth" }, kiln: { stone: "brick" }, rack: { fish: "dried-fish", food: "dried-food" } };
+const JOINER_AT = { x: 2750, y: 5950 };
+
+const stationLoad = (station) => clamp(Math.round(STATION.load * craftBulk(station) ** 1.5 * (station.reeded ? STATION.reeded : 1)), 1, STATION.most);
+const stationHeld = (sources, item) => sources.reduce((sum, goods) => sum + goodsCount(goods, item), 0);
+
+function stationThreads(world, hero, station) {
+  const sources = craftSources(world, hero);
+  if (stationHeld(sources, "reeds") < STATION.reeds) return { why: `I need ${STATION.reeds} reeds` };
+  return {
+    name: "Reeds threaded in",
+    finish() {
+      goodsSpend(sources, "reeds", STATION.reeds);
+      station.reeded = true;
+    },
+  };
+}
+
+function stationRefines(world, hero, station) {
+  const makes = STATION_MAKES[station.kind], sources = craftSources(world, hero);
+  const fitting = [...new Set(sources.flatMap(goodsKeys))].filter((item) => Object.hasOwn(makes, goodsMaterial(item)));
+  const chosen = [...(hero.loading ?? [])].reverse().find((item) => fitting.includes(item));
+  const item = chosen ?? fitting.sort((a, b) => Number(Boolean(goodsMark(b))) - Number(Boolean(goodsMark(a))) || stationHeld(sources, b) - stationHeld(sources, a))[0];
+  if (!item) return { why: `No ${Object.keys(makes).join(" or ")} to work` };
+  const made = goodsKey(goodsStamp(item), makes[goodsMaterial(item)]);
+  return {
+    name: goodsName(made),
+    finish() {
+      const count = Math.min(stationLoad(station), stationHeld(sources, item));
+      goodsSpend(sources, item, count);
+      world.give(hero, made, count, `at the ${CRAFTS[station.kind].name.toLowerCase()}`);
+    },
+  };
+}
+
+function stationJoinable(a, b) {
+  const [one, other] = [...goodsMarks(a), ...goodsMarks(b)];
+  return goodsMaterial(a) === goodsMaterial(b) && goodsMarks(a).length === 1 && goodsMarks(b).length === 1 && markLaw(one) !== markLaw(other);
+}
+
+function stationJoins(world, hero) {
+  const sources = craftSources(world, hero), [a, b] = (hero.loading ?? []).filter((item) => stationHeld(sources, item) > 0);
+  if (!b) return { why: "Two marked materials need choosing" };
+  if (!stationJoinable(a, b)) return { why: goodsMaterial(a) !== goodsMaterial(b) ? "These are different materials" : "These can't be joined" };
+  const grade = Math.min(goodsGrade(a), goodsGrade(b));
+  const made = goodsKey(`${goodsMark(a)}+${goodsMark(b)}${grade > 1 ? `:${grade}` : ""}`, goodsMaterial(a));
+  return {
+    name: goodsName(made),
+    finish() {
+      for (const item of [a, b]) goodsSpend(sources, item, 1);
+      world.give(hero, made, 1, "at the joining table");
+    },
+  };
+}
+
+function stationStruck(world, hero, station) {
+  if (station.ghost) return;
+  const isThreading = station.kind === "loom" && !station.reeded && hero.loading?.includes("reeds") && stationHeld(craftSources(world, hero), "reeds") > 0;
+  const job = station.kind === "joiner" ? stationJoins(world, hero) : (isThreading ? stationThreads : stationRefines)(world, hero, station);
+  const say = (text, high) => world.mark({ type: "word", body: station, text, high, life: 1.2 });
+  if (job.why) return say(job.why, false);
+  station.worked = (station.worked ?? 0) + clamp(station.pace, 0.5, 1.5);
+  if (station.worked < STATION.work - 0.01) return say(`${job.name} ${Math.floor(station.worked)} of ${STATION.work}`, true);
+  station.worked = 0;
+  job.finish();
+}
+
+const stationKind = (kind) => craftMade({ station: true, ...kind });
+Object.assign(THINGS, {
+  sawbench: stationKind({ r: 24, hp: 45 }),
+  loom: stationKind({ r: 22, hp: 40 }),
+  kiln: stationKind({ r: 24, hp: 60 }),
+  rack: stationKind({ r: 22, hp: 30 }),
+  joiner: craftMade({ r: 28, hp: 60 }),
+});

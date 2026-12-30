@@ -1,0 +1,469 @@
+function madeSpring_(ctx) {
+  paintPoly(ctx, [[-14, 0], [-10, -16], [4, -20], [14, -8], [12, 2]], PAINT.stone, 3);
+  paintOval(ctx, 1, -10, 6, 4, PAINT.riverLight);
+}
+
+const DRAW_MADE = {
+  bench: [24, 40, madeBench], campfire: [18, 38, madeFire], fence: [22, 34, madeFence], planks: [60, 18, madePlanks], lantern: [10, 58, madeLamp], springboard: [22, 32, madeSpring],
+  cart: [24, 44, madeCart], raft: [40, 16, madeRaft], sprinkler: [14, 44, madeSprinkler], fishtrap: [18, 28, madeTrap], windbreak: [26, 48, madeWindbreak], scarecrow: [14, 70, madeScarecrow],
+  sawbench: [24, 40, madeSawbench], loom: [22, 48, madeLoom], kiln: [24, 46, madeKiln], rack: [22, 46, madeRack], joiner: [28, 34, madeJoiner], springstone: [16, 22, madeSpring_],
+};
+const MADE_PLAIN = [18, 30, madePlain], MADE_FLAT = new Set(["planks", "raft"]), MADE_FRONTS = new Set(["cart", "raft"]);
+const MADE_REST = { bench: Math.PI / 2, cart: 0.35, fence: -0.25, windbreak: -0.25, raft: -0.2, planks: -0.2 };
+const madeDrawing = (kind) => DRAW_MADE[kind] ?? MADE_PLAIN;
+const madeR = (body) => body.baseR ?? body.r ?? KINDS[body.kind]?.r ?? 18;
+const madeSize = (body) => clamp(madeR(body) / madeDrawing(body.kind)[0], 0.5, 3);
+const madeIsFlat = (kind) => MADE_FLAT.has(kind);
+const madeTop = (body) => madeDrawing(body.kind)[1] * madeSize(body);
+const madeTime = (world) => world?.time ?? 0;
+const madeTurn = (body) => (Number.isFinite(body.angle) ? body.angle : MADE_REST[body.kind] ?? 0);
+const madeSway = (world, body, much) => (paintIsCalm() ? 0 : Math.sin(madeTime(world) * 2 + (body.id ?? 0)) * much);
+
+function madeSince(body, world, type, tone) {
+  let since = 9;
+  for (const mark of world?.marks ?? []) if (mark.type === type && mark.tone === tone && Math.abs(mark.x - body.x) < 1 && Math.abs(mark.y - body.y) < 1) since = Math.min(since, world.time - mark.born);
+  return since;
+}
+function madeLands(body, world) {
+  const age = paintIsCalm() ? 9 : madeSince(body, world, "made");
+  return age > 0.42 ? 0 : Math.sin(age * 21) * (0.42 - age) * 0.55;
+}
+
+function paintMade(ctx, body, world) {
+  const size = madeSize(body), squash = madeLands(body, world);
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.scale(size * (1 + squash), size * (1 - squash));
+  madeDrawing(body.kind)[2](ctx, body, world);
+}
+
+const madeSpot = (angle, along, across, up = 0) => [Math.cos(angle) * along - Math.sin(angle) * across, (Math.sin(angle) * along + Math.cos(angle) * across) * PAINT_SQUASH - up];
+
+function madeBlock(ctx, angle, long, wide, low, high, side, top) {
+  const corners = [[long, wide], [-long, wide], [-long, -wide], [long, -wide]], turns = [Math.PI / 2, Math.PI, -Math.PI / 2, 0];
+  corners.forEach(([along, across], i) => {
+    if (Math.sin(angle + turns[i]) <= 0.01) return;
+    const [x, y] = corners[(i + 1) % 4];
+    paintPoly(ctx, [madeSpot(angle, along, across, low), madeSpot(angle, along, across, high), madeSpot(angle, x, y, high), madeSpot(angle, x, y, low)], side, 3);
+  });
+  paintPoly(ctx, corners.map(([along, across]) => madeSpot(angle, along, across, high)), top, 3);
+}
+function madeLay(ctx, angle, up = 0) {
+  ctx.translate(0, -up);
+  ctx.scale(1, PAINT_SQUASH);
+  ctx.rotate(angle);
+}
+
+function madePlain(ctx) {
+  paintBox(ctx, -18, -26, 36, 28, 8, PAINT.wood);
+  paintBox(ctx, -14, -23, 28, 9, 4, PAINT.woodLight);
+  paintOval(ctx, 0, -8, 4, 4, PAINT.clay);
+}
+function madeFence(ctx, body) {
+  const angle = madeTurn(body), back = Math.cos(angle) > 0 ? -8 : 8;
+  for (const up of [11, 22]) {
+    paintLine(ctx, [madeSpot(angle, -25, back, up), madeSpot(angle, 25, back, up)], PAINT.wood, 6);
+    paintLine(ctx, [madeSpot(angle, -25, back, up + 1.6), madeSpot(angle, 25, back, up + 1.6)], PAINT.woodLight, 2);
+  }
+  for (const along of Math.sin(angle) > 0 ? [-20, 0, 20] : [20, 0, -20]) {
+    const [x, y] = madeSpot(angle, along, 0);
+    paintBox(ctx, x - 4, y - 31, 8, 33, 3.5, PAINT.bark);
+    paintOval(ctx, x, y - 29.5, 4, 2.6, PAINT.woodLight);
+  }
+}
+function madeSpring(ctx, body, world) {
+  const age = madeSince(body, world, "pulse", "power"), kick = age < 0.35 ? Math.cos(age * 22) * (0.35 - age) * 26 : 0;
+  const high = 18 + clamp((body.bounce ?? 0.4) - 0.4, -0.3, 1) * 6 + kick;
+  paintOval(ctx, 0, 1, 21, 10, PAINT.stoneDark);
+  for (const [x, y] of [[-13, 0], [13, 0], [0, 4]]) paintLine(ctx, [0, 1, 2, 3, 4].map((i) => [x + (i % 2 ? 4 : -4), y - (high * i) / 4]), y ? PAINT.stoneLight : PAINT.bark, 3);
+  paintOval(ctx, 0, -high - 1, 25, 11.5, PAINT.door);
+  paintOval(ctx, 0, -high - 4, 25, 11.5, PAINT.clay);
+  paintOval(ctx, 0, -high - 4.5, 18, 8, PAINT.clayLight);
+  for (const up of [0.5, 6]) paintLine(ctx, [[-6, -high - up], [0, -high - up - 3.5], [6, -high - up]], PAINT.wall, 2.6);
+}
+
+const CART_SLOTS = [[-11, -6, 0], [11, 6, 0], [-11, 6, 0], [11, -6, 0], [0, 6, 0], [0, -6, 0], [-7, 0, 9], [7, 0, 9], [0, 0, 17]];
+const cartGoods = ["wood", "food", "fish", "stone", "ore"];
+function cartLoad(body) {
+  const keys = goodsKeys(body), sum = (item) => keys.filter((key) => goodsMaterial(key) === item).reduce((total, key) => total + body[key], 0);
+  const goods = cartGoods.filter((item) => sum(item) > 0), held = goods.reduce((total, item) => total + sum(item), 0);
+  const many = Math.min(CART_SLOTS.length, Math.ceil((held / CRAFT_CART.holds) * CART_SLOTS.length));
+  return goods.flatMap((item) => Array(Math.max(1, Math.round((sum(item) / held) * many))).fill(item)).slice(0, CART_SLOTS.length);
+}
+function madeWheel(ctx, [x, y], angle, roll) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(Math.max(0.3, Math.abs(Math.cos(angle))), 1);
+  paintOval(ctx, 0, 0, 14, 14, PAINT.bark);
+  paintOval(ctx, 0, 0, 10, 10, PAINT.wood);
+  for (const turn of [roll, roll + Math.PI / 2]) paintLine(ctx, [[-Math.cos(turn) * 10, -Math.sin(turn) * 10], [Math.cos(turn) * 10, Math.sin(turn) * 10]], PAINT.bark, 2.6);
+  paintOval(ctx, 0, 0, 3.4, 3.4, PAINT.bark);
+  ctx.restore();
+}
+function madeCart(ctx, body) {
+  const angle = madeTurn(body), roll = ((body.x ?? 0) + (body.y ?? 0)) * 0.07, near = Math.cos(angle) >= 0 ? 17 : -17, isAway = Math.sin(angle) < 0;
+  const handles = () => {
+    for (const across of [-9, 9]) paintLine(ctx, [madeSpot(angle, -18, across, 19), madeSpot(angle, -42, across, 26)], PAINT.bark, 4.5);
+    paintLine(ctx, [madeSpot(angle, -42, -9, 26), madeSpot(angle, -42, 9, 26)], PAINT.barkLight, 4.5);
+  };
+  if (!isAway) handles();
+  madeWheel(ctx, madeSpot(angle, 0, -near, 13), angle, roll);
+  madeBlock(ctx, angle, 24, 13, 12, 29, PAINT.wood, PAINT.door);
+  const rim = [[24, 13], [-24, 13], [-24, -13], [24, -13], [24, 13]].map(([along, across]) => madeSpot(angle, along, across, 30));
+  paintLine(ctx, rim, PAINT.woodLight, 4.5);
+  cartLoad(body).map((item, i) => ({ item, up: CART_SLOTS[i][2], at: madeSpot(angle, CART_SLOTS[i][0], CART_SLOTS[i][1], 30 + CART_SLOTS[i][2]) })).sort((a, b) => a.up - b.up || a.at[1] - b.at[1]).forEach(({ item, at }) => {
+    ctx.save();
+    ctx.translate(at[0], at[1] + 4);
+    ctx.scale(0.95, 0.95);
+    paintChunk(ctx, { item, id: 0 }, { time: 0 });
+    ctx.restore();
+  });
+  madeWheel(ctx, madeSpot(angle, 0, near, 13), angle, roll);
+  if (isAway) handles();
+}
+
+function madeFlame(ctx, x, y, size, colour, lean) {
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.moveTo(x + lean, y - 27 * size);
+  ctx.quadraticCurveTo(x + 13 * size, y - 9 * size, x + 7 * size, y);
+  ctx.quadraticCurveTo(x, y + 4 * size, x - 7 * size, y);
+  ctx.quadraticCurveTo(x - 13 * size, y - 9 * size, x + lean, y - 27 * size);
+  ctx.fill();
+}
+function madeGlow(ctx, body, y, wide, high, strength) {
+  if (body.isPreview) return;
+  const before = ctx.globalAlpha;
+  ctx.globalAlpha = before * strength;
+  paintOval(ctx, 0, y, wide, high, PAINT.wheat);
+  ctx.globalAlpha = before;
+}
+function madeFire(ctx, body, world) {
+  const time = madeTime(world), lean = madeSway({ time: time * 3 }, body, 3), grow = 1 + madeSway({ time: time * 4.3 }, body, 0.08);
+  madeGlow(ctx, body, -2, 34 * grow, 21 * grow, 0.32);
+  for (let i = 0; i < 7; i++) paintOval(ctx, Math.cos(i * 0.9) * 17, Math.sin(i * 0.9) * 9, 5.5, 4.5, i % 2 ? PAINT.stone : PAINT.stoneDark);
+  paintLine(ctx, [[-11, 2], [10, -5]], PAINT.bark, 6);
+  paintLine(ctx, [[11, 2], [-10, -5]], PAINT.barkLight, 6);
+  madeFlame(ctx, 0, -3, 1.2 * grow, PAINT.clay, lean);
+  madeFlame(ctx, 0, -2, 0.8 * grow, PAINT.wheat, lean * 0.7);
+  madeFlame(ctx, 0, -1, 0.42 * grow, PAINT.eye, lean * 0.4);
+}
+function madeBench(ctx, body) {
+  const angle = (Number.isFinite(body.angle) ? body.angle : MADE_REST.bench) - Math.PI / 2;
+  for (const [along, across] of [[-22, -8], [22, -8], [-22, 8], [22, 8]]) paintLine(ctx, [madeSpot(angle, along, across, 1), madeSpot(angle, along, across, 20)], PAINT.bark, 5.5);
+  madeBlock(ctx, angle, 27, 12, 20, 26, PAINT.wood, PAINT.woodLight);
+  paintLine(ctx, [madeSpot(angle, 5, -4, 28), madeSpot(angle, 20, -4, 28)], PAINT.stoneDark, 5);
+  paintLine(ctx, [madeSpot(angle, 1, -4, 28), madeSpot(angle, 5, -4, 28)], PAINT.clay, 5);
+  const [x, y] = madeSpot(angle, -11, 2, 26);
+  paintLine(ctx, [[x, y], [x + 4, y - 12]], PAINT.bark, 3.5);
+  paintBox(ctx, x - 5, y - 6, 12, 8, 2, PAINT.stoneDark);
+}
+function madeSawbench(ctx, body) {
+  madeBench(ctx, body);
+  paintOval(ctx, 6, -30, 11, 11, PAINT.stoneDark);
+  paintOval(ctx, 6, -30, 3, 3, PAINT.wheat);
+}
+function madeLoom(ctx, body) {
+  for (const x of [-20, 16]) paintBox(ctx, x, -44, 5, 46, 2, PAINT.bark);
+  paintBox(ctx, -22, -48, 45, 6, 2, PAINT.wood);
+  for (let x = -12; x <= 12; x += 6) paintLine(ctx, [[x, -42], [x, -6]], PAINT.wheat, 2);
+  paintBox(ctx, -16, -18, 33, 14, 3, PAINT.clay);
+  if (body.reeded) for (const x of [-24, 24]) paintStalk(ctx, x, x / 6, 36);
+}
+function madeKiln(ctx) {
+  paintBox(ctx, -22, -32, 44, 34, 16, PAINT.clay);
+  paintBox(ctx, -6, -46, 12, 16, 3, PAINT.stoneDark);
+  paintBox(ctx, -9, -14, 18, 16, 8, PAINT.bark);
+  paintOval(ctx, 0, -5, 5, 5, PAINT.wheat);
+}
+function madeRack(ctx) {
+  for (const x of [-21, 17]) paintBox(ctx, x, -40, 4, 42, 2, PAINT.bark);
+  paintBox(ctx, -23, -44, 46, 5, 2, PAINT.wood);
+  for (const x of [-12, 0, 12]) paintOval(ctx, x, -27, 4, 11, PAINT.wheat);
+}
+function madeJoiner(ctx) {
+  for (const x of [-24, 18]) paintBox(ctx, x, -20, 6, 22, 2, PAINT.bark);
+  paintBox(ctx, -30, -28, 60, 12, 4, PAINT.woodLight);
+  paintOval(ctx, -10, -30, 8, 6, PAINT.clay);
+  paintOval(ctx, 10, -30, 8, 6, PAINT.olive);
+}
+function madeLamp(ctx, body, world) {
+  madeGlow(ctx, body, -42, 24, 24, 0.3);
+  paintOval(ctx, 0, 0, 8, 4.5, PAINT.stoneDark);
+  paintBox(ctx, -3, -34, 6, 35, 3, PAINT.bark);
+  paintBox(ctx, -9, -54, 18, 22, 5, PAINT.bark);
+  paintBox(ctx, -6, -50, 12, 14, 3.5, PAINT.wheat);
+  paintOval(ctx, madeSway(world, body, 0.7), -42, 3, 4.6, PAINT.eye);
+  paintLine(ctx, [[-6, -55], [0, -59], [6, -55]], PAINT.bark, 3);
+}
+function madeScarecrow(ctx, body, world) {
+  ctx.rotate(madeSway(world, body, 0.03));
+  paintBox(ctx, -3, -44, 6, 46, 3, PAINT.bark);
+  for (const side of [-1, 1]) for (const up of [-30, -34, -38]) paintLine(ctx, [[side * 20, -34], [side * 28, up]], PAINT.wheat, 2.5);
+  paintLine(ctx, [[-20, -34], [20, -34]], PAINT.clay, 8);
+  paintPoly(ctx, [[-12, -38], [12, -38], [15, -14], [-15, -14]], PAINT.clay, 3);
+  paintBox(ctx, 1, -28, 9, 9, 2, PAINT.clayLight);
+  paintOval(ctx, 0, -48, 10, 10, PAINT.woodLight);
+  for (const x of [-4, 4]) paintOval(ctx, x, -46.5, 1.7, 1.7, PAINT.bark);
+  lookStraw(ctx, -57);
+}
+
+function madePlanks(ctx, body) {
+  const angle = madeTurn(body);
+  ctx.save();
+  madeLay(ctx, angle, -5);
+  paintBox(ctx, -60, -33, 120, 66, 5, PAINT.bark);
+  ctx.restore();
+  ctx.save();
+  madeLay(ctx, angle);
+  paintBox(ctx, -60, -33, 120, 66, 5, PAINT.door);
+  for (let i = 0; i < 9; i++) paintBox(ctx, -60 + i * 13.4, -34, 11.8, 68, 2.5, i % 2 ? PAINT.wood : PAINT.woodLight);
+  ctx.restore();
+  for (const across of [-31, 31]) {
+    const [from, to, [x, y]] = [madeSpot(angle, -55, across, 15), madeSpot(angle, 55, across, 15), madeSpot(angle, 0, across, 3)];
+    ctx.strokeStyle = PAINT.barkLight;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(...from);
+    ctx.quadraticCurveTo(x, y, ...to);
+    ctx.stroke();
+    for (const along of [-55, 55]) paintLine(ctx, [madeSpot(angle, along, across), madeSpot(angle, along, across, 16)], PAINT.bark, 5);
+  }
+}
+function madeRaft(ctx, body) {
+  const angle = madeTurn(body);
+  for (const [up, isTop] of [[-6, false], [0, true]]) {
+    ctx.save();
+    madeLay(ctx, angle, up);
+    for (let i = 0; i < 5; i++) {
+      const long = i % 2 ? 38 : 42;
+      paintBox(ctx, -long, -33 + i * 13.2, long * 2, 13, 6.5, isTop ? PAINT.barkLight : PAINT.bark);
+      if (isTop) paintBox(ctx, -long + 8, -31 + i * 13.2, long * 2 - 16, 4, 2, PAINT.wood);
+    }
+    if (isTop) for (const x of [-26, 20]) paintBox(ctx, x, -34, 6, 68, 3, PAINT.woodLight);
+    ctx.restore();
+  }
+}
+function madeSprinkler(ctx, body, world) {
+  const time = paintIsCalm() ? 0 : madeTime(world), before = ctx.globalAlpha, turn = time * 2.2;
+  paintOval(ctx, 0, -1, 15, 9, PAINT.stoneDark);
+  paintOval(ctx, 0, -3, 11, 6, PAINT.stoneLight);
+  paintBox(ctx, -4, -32, 8, 31, 3, PAINT.stone);
+  if (!body.isPreview) {
+    ctx.fillStyle = PAINT.river;
+    for (const arm of [0, Math.PI]) for (let i = 0; i < 5; i++) {
+      const age = (time * 1.1 + i / 5) % 1, way = turn + arm - age * 0.9, far = 13 + age * 36;
+      ctx.globalAlpha = before * Math.min(1, (1 - age) * 2.5);
+      paintOval(ctx, Math.cos(way) * far, -35 + Math.sin(way) * far * PAINT_SQUASH - Math.sin(age * 2.4) * 15 + age * 32, 1.8 + age * 1.4, 2.6 + age * 1.2, i % 2 ? PAINT.river : PAINT.fish);
+    }
+    ctx.globalAlpha = before;
+  }
+  const x = Math.cos(turn) * 13, y = Math.sin(turn) * 6;
+  paintLine(ctx, [[-x, -34 - y], [x, -34 + y]], PAINT.clay, 5);
+  paintOval(ctx, 0, -35, 6, 5, PAINT.stoneLight);
+}
+function madeTrap(ctx, body) {
+  paintOval(ctx, 0, 1, 25, 13, PAINT.river);
+  paintOval(ctx, 0, -6, 21, 14, PAINT.bark);
+  paintOval(ctx, 0, -8, 18.5, 12, PAINT.wood);
+  for (const x of [-12, -4, 4, 12]) paintLine(ctx, [[x, -12], [x * 1.1, 4 - Math.abs(x) * 0.3]], PAINT.bark, 2.4);
+  paintLine(ctx, [[-19, -5], [-8, -1], [8, -1], [19, -5]], PAINT.bark, 2.4);
+  paintOval(ctx, 0, -14, 16, 8, PAINT.woodLight);
+  paintOval(ctx, 0, -14, 12, 5.5, PAINT.bark);
+  const held = Math.min(4, Math.floor(body.fish ?? 0));
+  for (let i = 0; i < held; i++) {
+    ctx.save();
+    ctx.translate((i - (held - 1) / 2) * 7, -19 - (i % 2) * 4);
+    ctx.rotate(-Math.PI / 2 + (i - (held - 1) / 2) * 0.4);
+    ctx.scale(0.72, 0.72);
+    paintFishShape(ctx, PAINT.fish);
+    ctx.restore();
+  }
+  paintOval(ctx, 21, -2, 5.5, 5.5, PAINT.clay);
+  paintBox(ctx, 15.8, -3.4, 10.4, 2.8, 1, PAINT.wall);
+}
+function madeWindbreak(ctx, body) {
+  const angle = madeTurn(body);
+  for (const along of [-26, 26]) paintOval(ctx, ...madeSpot(angle, along, 0), 9, 6, PAINT.stoneDark);
+  const back = Math.cos(angle) > 0 ? -1 : 1, cloth = (share, up) => madeSpot(angle, share * 26, back * (4 + (1 - Math.abs(share) ** 2) * 6), up);
+  for (const i of Math.sin(angle) > 0 ? [0, 1, 2, 3, 4, 5] : [5, 4, 3, 2, 1, 0]) {
+    const from = i / 3 - 1, to = from + 1 / 3;
+    paintPoly(ctx, [cloth(from, 7), cloth(from, 40), cloth(to, 40), cloth(to, 7)], i % 2 ? PAINT.clayLight : PAINT.woodLight, 2.5);
+  }
+  for (const along of Math.sin(angle) > 0 ? [-26, 0, 26] : [26, 0, -26]) paintLine(ctx, [madeSpot(angle, along, 0), madeSpot(angle, along, 0, 45)], PAINT.bark, 5.5);
+}
+
+const MADE_REACHES = { campfire: ["wheat", 0.15], sprinkler: ["river", 0.09], planks: ["wood", 0] };
+function paintMadeReach(ctx, body, strength = 1) {
+  const look = MADE_REACHES[body.kind];
+  if (!look) return;
+  const r = CRAFTING.reachOf(body), y = body.y * PAINT_SQUASH;
+  if (!(r > 0)) return;
+  ctx.globalAlpha = look[1] * strength;
+  paintOval(ctx, body.x, y, r, r * PAINT_SQUASH, PAINT[look[0]]);
+  if (body.kind === "campfire") paintOval(ctx, body.x, y, r * 0.6, r * 0.6 * PAINT_SQUASH, PAINT.wheat);
+  ctx.globalAlpha = 0.5 * strength;
+  ctx.setLineDash([2, 10]);
+  paintRing(ctx, body.x, y, r, r * PAINT_SQUASH, body.kind === "campfire" ? PAINT.clay : PAINT.fish, 2.5);
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+}
+
+const PREVIEW = { half: 135, base: 150, key: "", body: null, rim: null };
+function madePreview(kind, angle, scale) {
+  const key = `${kind}:${angle.toFixed(2)}:${scale}`;
+  if (PREVIEW.key === key) return PREVIEW;
+  PREVIEW.key = key;
+  for (const part of ["body", "rim"]) {
+    const canvas = PREVIEW[part] ??= document.createElement("canvas"), ctx = canvas.getContext("2d");
+    canvas.width = canvas.height = Math.ceil(PREVIEW.half * 2 * scale);
+    ctx.setTransform(scale, 0, 0, scale, PREVIEW.half * scale, PREVIEW.base * scale);
+    if (part === "body") paintMade(ctx, { kind, angle, x: 0, y: 0, isPreview: true }, null);
+    else {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(PREVIEW.body, 0, 0);
+      ctx.globalCompositeOperation = "source-in";
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+  return PREVIEW;
+}
+function previewTint(tone) {
+  const ctx = PREVIEW.rim.getContext("2d");
+  if (PREVIEW.tone === tone && PREVIEW.toneKey === PREVIEW.key) return;
+  Object.assign(PREVIEW, { tone, toneKey: PREVIEW.key });
+  ctx.fillStyle = tone;
+  ctx.fillRect(0, 0, PREVIEW.rim.width, PREVIEW.rim.height);
+}
+
+const LIGHT_SIGNS = { most: 3, across: 0.43, down: 0.36, size: 17 };
+function paintLights(ctx, { hero }, view, unit) {
+  const wide = view.right - view.left, high = view.bottom - view.top, middle = { x: view.left + wide / 2, y: view.top + high / 2 };
+  const hidden = (hero.lights ?? []).map(({ x, y }) => ({ x, y: y * PAINT_SQUASH })).filter(({ x, y }) => x < view.left || x > view.right || y < view.top || y > view.bottom);
+  hidden.slice(0, LIGHT_SIGNS.most).forEach((light) => {
+    const angle = angleTo(middle, light), x = middle.x + Math.cos(angle) * wide * LIGHT_SIGNS.across, y = middle.y + Math.sin(angle) * high * LIGHT_SIGNS.down, size = LIGHT_SIGNS.size * unit;
+    const tip = (turn, far) => [x + Math.cos(angle + turn) * size * far, y + Math.sin(angle + turn) * size * far];
+    ctx.globalAlpha = 0.9;
+    paintPoly(ctx, [tip(-0.5, 1.05), tip(0, 1.6), tip(0.5, 1.05)], PAINT.bark, 2 * unit);
+    paintOval(ctx, x, y, size, size, PAINT.bark);
+    paintOval(ctx, x, y, size * 0.84, size * 0.84, PAINT.wall);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(0.5 * unit, 0.5 * unit);
+    ctx.translate(0, 29);
+    madeLamp(ctx, { kind: "lantern", isPreview: true }, null);
+    ctx.restore();
+  });
+  ctx.globalAlpha = 1;
+}
+
+function paintPlacing(ctx, world, view, unit = 1) {
+  let reason = null;
+  if (view) paintLights(ctx, world, view, unit);
+  for (const hero of world.players) {
+    const { placing } = hero;
+    if (!placing || (!placing.ok && world.marks.some((mark) => mark.type === "made" && gap(mark, placing) < 70))) continue;
+    const { x, ok, kind, angle = 0, why } = placing, y = placing.y * PAINT_SQUASH, r = KINDS[kind]?.r ?? 18, deep = r * PAINT_SQUASH;
+    if (ok) paintMadeReach(ctx, { kind, x, y: placing.y, r, tall: 0, noise: 0 });
+    ctx.globalAlpha = ok ? 0.6 : 0.24;
+    paintOval(ctx, x, y, r, deep, ok ? PAINT.wall : SIGNAL.danger);
+    ctx.globalAlpha = 1;
+    if (!ok) paintBarred(ctx, x, y, r, deep);
+    ctx.setLineDash(ok ? [] : [8, 8]);
+    paintRing(ctx, x, y, r, deep, ok ? PAINT.bark : SIGNAL.danger, 3);
+    ctx.setLineDash([]);
+    if (MADE_FRONTS.has(kind)) {
+      const tip = (along, across) => madeSpot(angle, r + along, across).map((value, i) => value + (i ? y : x));
+      paintPoly(ctx, [tip(7, -8), tip(18, 0), tip(7, 8)], ok ? PAINT.bark : SIGNAL.danger, 2);
+    }
+    const { half, base, body, rim } = madePreview(kind, angle, ctx.getTransform().a), size = half * 2;
+    previewTint(ok ? PAINT.wall : SIGNAL.danger);
+    if (ok) for (let i = 0; i < 8; i++) ctx.drawImage(rim, x - half + Math.cos(i * 0.785) * 3, y - base + Math.sin(i * 0.785) * 3, size, size);
+    ctx.globalAlpha = ok ? 0.88 : 0.4;
+    ctx.drawImage(body, x - half, y - base, size, size);
+    ctx.globalAlpha = 1;
+    if (!ok && why && hero === world.hero && view) reason = paintReason(ctx, why, x, y, deep, view, unit);
+  }
+  return reason;
+}
+function paintBarred(ctx, x, y, r, deep) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(x, y, r, deep, 0, 0, PAINT_FULL);
+  ctx.clip();
+  ctx.beginPath();
+  for (let at = -r * 2; at < r * 2; at += 12) {
+    ctx.moveTo(x + at, y + deep);
+    ctx.lineTo(x + at + deep * 2, y - deep);
+  }
+  ctx.strokeStyle = SIGNAL.danger;
+  ctx.lineWidth = 2.5;
+  ctx.globalAlpha = 0.6;
+  ctx.stroke();
+  ctx.restore();
+}
+function paintReason(ctx, why, x, y, deep, view, unit) {
+  const size = 14 * unit, wide = paintWide(ctx, why, size) + 46 * unit, high = 30 * unit, room = 10 * unit;
+  const left = clamp(x - wide / 2, view.left + room, Math.max(view.left + room, view.right - wide - room));
+  const below = y + deep + 12 * unit, top = below + high > view.bottom - 120 * unit ? y - deep - 60 - high : below, middle = top + high / 2, at = left + 19 * unit, arm = 3.6 * unit;
+  paintBox(ctx, left, top, wide, high, high / 2, SIGNAL.danger);
+  paintBox(ctx, left + 2 * unit, top + 2 * unit, wide - 4 * unit, high - 4 * unit, high / 2, PAINT.wall);
+  paintOval(ctx, at, middle, 9 * unit, 9 * unit, SIGNAL.danger);
+  for (const way of [-1, 1]) paintLine(ctx, [[at - arm, middle - arm * way], [at + arm, middle + arm * way]], PAINT.wall, 2.6 * unit);
+  ctx.textAlign = "left";
+  ctx.fillStyle = PAINT.bark;
+  ctx.fillText(why, left + 34 * unit, middle + size * 0.35);
+  return { x: left + wide / 2, y: middle, w: wide, h: high };
+}
+
+function paintMadeMark(ctx, world, { x, y, r = 30 }, age) {
+  const deep = y * PAINT_SQUASH, out = 1 - (1 - age) ** 3;
+  if (paintIsCalm()) {
+    ctx.globalAlpha = 1 - age;
+    return paintRing(ctx, x, deep, r, r * PAINT_SQUASH, PAINT.clay, 4);
+  }
+  const puff = Math.min(1, age * 1.7);
+  ctx.globalAlpha = (1 - puff) * 0.75;
+  for (let i = 0; i < 8; i++) {
+    const turn = i * 0.785 + 0.3, far = r * (0.6 + puff * 0.55);
+    paintOval(ctx, x + Math.cos(turn) * far, deep + Math.sin(turn) * far * PAINT_SQUASH - puff * 5, 7 + puff * 6, 5 + puff * 5, i % 2 ? PAINT.bank : PAINT.wall);
+  }
+  ctx.globalAlpha = 1 - age;
+  paintRing(ctx, x, deep, r * (0.5 + out * 0.8), r * (0.5 + out * 0.8) * PAINT_SQUASH, PAINT.clay, 5 * (1 - age) + 0.5);
+  for (let i = 0; i < 6; i++) {
+    const turn = i * 1.047 + 0.5, far = r * (0.35 + out * 0.8);
+    paintGem(ctx, x + Math.cos(turn) * far, deep + Math.sin(turn) * far * PAINT_SQUASH - Math.sin(Math.min(1, age * 1.25) * Math.PI) * 34, 1 - age * 0.7, i % 2 ? PAINT.wheat : PAINT.bark);
+  }
+}
+
+const lookWorn = (body, slot) => {
+  const looks = body.looks;
+  return looks && typeof looks[slot] === "string" ? looks[slot] : null;
+};
+const CLOAKS = { mossCloak: ["#5B6B2F", "#758643"], emberCloak: ["#A3472F", "#C9663F"] }, SCARF_RED = "#B5483A";
+const lookCloak = (body) => (lookWorn(body, "cloak") ? CLOAKS[lookWorn(body, "cloak")] ?? ["#7F5A6E", "#A07C90"] : null);
+
+function lookStraw(ctx, y) {
+  paintOval(ctx, 0, y, 21, 6.5, PAINT.wheat);
+  ctx.fillStyle = PAINT.wheatLight;
+  ctx.beginPath();
+  ctx.ellipse(0, y - 1, 12, 13, 0, Math.PI, PAINT_FULL);
+  ctx.fill();
+  paintBox(ctx, -12, y - 4, 24, 4, 1.5, PAINT.clay);
+}
+function paintHat(ctx, body) {
+  const id = lookWorn(body, "head");
+  if (id === "flowerCrown") {
+    paintLine(ctx, [[-14, -48], [-6, -52], [6, -52], [14, -48]], PAINT.olive, 5);
+    [[-13, -49], [-5, -53], [5, -53], [13, -49]].forEach(([x, y], i) => paintOval(ctx, x, y, 4.2, 4.2, i % 2 ? PAINT.wheat : PAINT.clayLight));
+  } else if (id) lookStraw(ctx, -50);
+}
+function paintBack(ctx, body, world) {
+  const id = lookWorn(body, "back");
+  if (!id) return;
+  const side = Math.cos(body.facing || 0) < 0 ? 1 : -1, speed = Math.min(1, Math.hypot(body.vx || 0, body.vy || 0) / 200);
+  if (id !== "scarf") return paintBox(ctx, side * 16 - 10, -33, 20, 25, 6, PAINT.wood);
+  const wave = madeSway({ time: world.time * 4 }, body, 3 + speed * 3);
+  paintLine(ctx, [[0, -29], [side * (12 + speed * 8), -26 + (1 - speed) * 8 + wave * 0.4], [side * (17 + speed * 22), -24 + (1 - speed) * 18 - wave]], SCARF_RED, 8);
+}
+function paintScarf(ctx, body) { if (lookWorn(body, "back") === "scarf") paintBox(ctx, -12, -31, 24, 7, 3.5, SCARF_RED); }
