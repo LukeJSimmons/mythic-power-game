@@ -33,9 +33,67 @@ The first prototype is one valley, planned in `prototypes/8-one-valley/PLAN.md`,
 
 Still open for after it: how building and plots work, the other biomes, the full map's size, and the online server.
 
-## The game loop: stamped materials
+## The game loop: law-shaped items
 
-Talked through with Luke on 28 December 2026. Step 1 is built in `prototypes/9-stamped-materials` and not yet reviewed. Step 2 is built in `prototypes/10-inventory`. Version 8 has none of it.
+Talked through with Luke on 30 December 2026. It replaces stamped materials, below. A bare test room is in `prototypes/21-test-room`; Luke likes it and finds the combinations very good.
+
+### Why stamped materials was dropped
+
+Luke's reasons:
+
+- Harvesting many resources got cluttered.
+- Your power is your best way to harvest, so almost everything came out marked.
+- Some powers struggled to get the high or low mark they wanted.
+- A word on a resource didn't make each power feel unique.
+- Some things needed many players, who aren't guaranteed, especially in playtests.
+- Keys asking for one material that could be any of several marks were confusing.
+
+### Decided by Luke
+
+- Items hand your law to whatever they touch, including you and your friends.
+- Prefer general physics rules that scale and combine over handwritten interactions.
+- Players' items can be combined.
+- Upgrades are more items, made from the old item plus other materials, with better ones needing better workshops.
+- Upgrade branches are permanent for that item. You can build a second to take the other branch.
+- The campfire's branches are Beacon (a very wide ring) and Forge (a tight ring with your law at double strength). No law goes past double, combined or not.
+- The fish trap catches anything small enough, foes and debris too. A caught foe is held for a while, then struggles free.
+- The fish trap's branches are Net (towed behind you or your raft) and Weir (a placed barrier that funnels things into its mouth).
+- The raft's branches are Barge (carries friends and cargo) and Skiff (small and fast, with a wake that holds your law).
+- Every item has three tiers. The first upgrade is the only choice: each path then has one third tier. Claude's proposals for every item are in `ITEMS.md`, not yet approved.
+- Workshops are places that unlock new recipes, much as in Terraria. They are not upgraded along paths. Each later workshop needs materials from further out.
+- You craft a recipe by standing near its workshop. There is no official home: it is wherever a player puts their workshops.
+- Stations are no longer struck to refine, which replaces the 29 December decision. Refining is ordinary crafting near the station.
+- Building a workshop reveals its recipes. Wrecks no longer hold recipe pages, which replaces the earlier rule that recipes are found in the world.
+- First touching a region's material reveals the workshop it builds.
+- Anyone may craft at your workshops; only you can move or remove them. This replaces the earlier rule that others can't use your workbenches.
+- An item takes the law of whoever makes it (proposed by Claude, along with workshops taking no law at all).
+
+### Built in the test room
+
+Campfire, fish trap and raft, each taking up to two laws (matching ones stack, opposites cancel), with posts and floating debris in the pond. No crafting, levels, upgrades, catching of foes or merging of players' items. See its `HANDOFF.md`.
+
+### Proposed by Claude, not yet approved
+
+- Recipes ask only for plain materials, and the maker's law shapes the item. A friend who borrows it gets the maker's habits.
+- Every item always does its job; a law changes its character, not its purpose.
+- You choose the high or low end of your law as you craft.
+- Upgrade materials lie further out, where a stronger power is needed, so that levelling matters.
+- Forge doubles both laws of a combined item.
+
+### Still open
+
+- A reason to keep gathering once you own every branch: wear, upkeep or larger works.
+- A reason to level beyond reaching materials.
+- The materials and workshops for each upgrade, and whether there are later tiers.
+- How a friend's item merges into yours, and whether both items are used up.
+- What your bend does to an item. Two players with one law currently make the same things.
+- What items with no physical body (food, clothes) do with a law.
+- What happens to the region keys, stations and trading built in versions 9 to 20, which assume marked materials.
+- Ghostly things can't be caught in a trap, and limp is barely noticeable on the raft.
+
+## The game loop: stamped materials (replaced 30 December 2026)
+
+Talked through with Luke on 28 December 2026. Step 1 is built in `prototypes/9-stamped-materials` and not yet reviewed. Step 2 is built in `prototypes/10-inventory`. Version 8 has none of it. On the evening of 28 December, steps 3 to 9 were built in `prototypes/11-levels` to `18-hollows-and-wild`, and play-tested in `19-played-through`, on the proposals below as working defaults. Luke has not reviewed any of them; see `prototypes/19-played-through/HANDOFF.md`.
 
 ### Decided by Luke
 
@@ -88,6 +146,10 @@ Talked through with Luke on 28 December 2026. Step 1 is built in `prototypes/9-s
 - Make stays a left panel.
 - Why something can't be made or eaten shows as a fading popup just above the button you pressed.
 - A marked thing in the world shows a small badge. Only the one you're aiming at shows the mark's name, since names on everything got messy, and players mustn't have to rely on icons or colours to identify a mark.
+
+- (29 December 2026) No personal plots, which replaces the plot decisions above and in the earlier list. Stations and gifts are placed anywhere in the world. Claiming private land to protect it from other players is a possible later idea.
+- (29 December 2026) Other players can't use or break your workbenches.
+- (29 December 2026) Working a station with your hit is a good system, but progress must be clear and satisfying: you should see the material becoming the product.
 
 ### Proposed by Claude, not yet approved
 
