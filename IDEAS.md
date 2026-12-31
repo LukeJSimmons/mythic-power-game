@@ -67,6 +67,9 @@ Luke's reasons:
 - First touching a region's material reveals the workshop it builds.
 - Anyone may craft at your workshops; only you can move or remove them. This replaces the earlier rule that others can't use your workbenches.
 - An item takes the law of whoever makes it (proposed by Claude, along with workshops taking no law at all).
+- For version 22, items take your law only and ignore your bend. To be revisited later (31 December 2026).
+- Hits bend placed items like anything else, then wear off; the item's built-in law remains (31 December 2026).
+- Anyone may use your placed items (ride, warm, fish); only you move or pick them up (31 December 2026).
 
 ### Built in the test room
 
@@ -80,13 +83,19 @@ Campfire, fish trap and raft, each taking up to two laws (matching ones stack, o
 - Upgrade materials lie further out, where a stronger power is needed, so that levelling matters.
 - Forge doubles both laws of a combined item.
 
+### Built in version 22 (31 December 2026, unreviewed)
+
+Stages 1 and 2 of `BUILD-PLAN.md`: goods are plain, and the campfire, fish trap and raft carry their maker's law. See `prototypes/22-law-shaped/HANDOFF.md`.
+
+Stage 3, the workshop ladder, is built and unreviewed. Approved by Luke on 31 December 2026: the `ITEMS.md` ladder as one line; the workbench known from the start, with food still cooked at a campfire.
+
 ### Still open
 
 - A reason to keep gathering once you own every branch: wear, upkeep or larger works.
 - A reason to level beyond reaching materials.
 - The materials and workshops for each upgrade, and whether there are later tiers.
 - How a friend's item merges into yours, and whether both items are used up.
-- What your bend does to an item. Two players with one law currently make the same things.
+- What your bend does to an item, after version 22. Until then two players with one law make the same things.
 - What items with no physical body (food, clothes) do with a law.
 - What happens to the region keys, stations and trading built in versions 9 to 20, which assume marked materials.
 - Ghostly things can't be caught in a trap, and limp is barely noticeable on the raft.

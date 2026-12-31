@@ -1,6 +1,6 @@
 # Build plan: law-shaped items replace marks
 
-Written by Claude on 30 December 2026. **Not approved; nothing built.** Design: `IDEAS.md` and `ITEMS.md`.
+Written by Claude on 30 December 2026. **31 December 2026: stages 1, 2 and 3 built in version 22, not yet reviewed by Luke; nothing committed. Stages 4 onward not built.** Design: `IDEAS.md` and `ITEMS.md`.
 
 The new version is `prototypes/22-law-shaped`, a copy of version 20. Version 20 stays as it is. The test room (21) supplies the ring and pond rules.
 
@@ -25,11 +25,11 @@ Each stage ends playable, with tests passing, for Luke to try before the next.
 
 1. **Trading (decided by Luke).** Drop the exchange. Keep the swap chest and town board for plain goods and items.
 
-## To decide before stage 2
+## Decided for stage 2
 
-2. Do your hits still bend placed items for a while, on top of the built-in law?
-3. Can friends use your placed items? Workshops are decided: anyone may craft at them, only the owner moves them.
-4. Do bends affect items at all in this version? The plan assumes not.
+3. **Friends (decided by Luke).** Anyone may use your placed items (ride, warm, fish); only you move or pick them up.
+2. **Hits (decided by Luke).** Hits bend placed items like anything else, then wear off; the built-in law remains.
+4. **Bends (decided by Luke).** Items take the maker's law only and ignore bends. Revisit later.
 
 ## Left out
 
