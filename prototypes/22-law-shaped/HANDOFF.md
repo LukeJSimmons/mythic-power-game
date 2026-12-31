@@ -1,6 +1,20 @@
 # Handoff: law-shaped items
 
-31 December 2026. Version 22, a copy of version 20. **Nothing is committed or reviewed by Luke.** Port 4970. Tests: `./test.sh` (331 pass, about 2 minutes).
+31 December 2026. Version 22, a copy of version 20. Committed as `7894b72` on `version-7`, not pushed. Luke has tried it and asked for fixes, but has not reported a full playthrough. Port 4970. Tests: `./test.sh` (333 pass).
+
+## Where to start
+
+- Next in `../../BUILD-PLAN.md` is stage 4 (upgrades for campfire, trap and raft). It is not approved or started; talk it through with Luke first.
+- Waiting on Luke: notes from playing the ladder.
+- Open gaps: the relic table has no recipes, nothing uses dried food, anvil and glassworks refine nothing, levels 10, 30, 60 and 90 unlock nothing.
+- There is no rm-vault board in this repo (`rm-vault init` would make one).
+
+## Since stage 3 (asked for by Luke)
+
+- Every good has a description; Bag and Make both show descriptions.
+- Background music removed; sound effects stay.
+- Storage is manual (below).
+- Fixed: Pick up button behind Trade and Bag, journal alerts behind the mini map, grey lump when refining.
 
 ## What changed
 
@@ -31,15 +45,17 @@ Approved by Luke: the `ITEMS.md` ladder as one line, the workbench known from th
 
 ## Checked
 
+- Friends page, two players in a browser (actions mostly sent from the console): Store, Store all, Take out, crafting at a friend's workbench, a friend picking up a campfire's law, pick-up refused, ownership in the save.
+
 - All tests, including the full loop with `weight-tide` and `solidity-spread`, two powers making different rafts, and reload keeping them.
 - Browser, solo page: rings and words on placed items, choosing an end in Make, the item's name in the Bag, the Trade tabs. Items were seeded from the console, except one raft made through Make.
 - Step cost on this Mac with items all near the player: none 0.36 ms, 10 items 0.59, 40 items 1.7, 100 items 2.3 (of a 16.7 ms frame).
 
 ## Not checked
 
-- Stage 3 in the browser: only the solo page, with workshops and goods seeded from the console: the Make list, the new drawings and one planks craft. The message after crafting a refined good shows a grey lump above the workshop.
+- Stage 3 in the browser: only the solo page, with workshops and goods seeded from the console: the Make list, the new drawings and one planks craft. The grey lump above the workshop after refining is fixed (drawing checked on its own).
 - No human playthrough. Whether any law on any item is fun, too strong or a nuisance.
-- The friends page in a browser, touch, gamepad, narrow screens, sound.
+- On the friends page: raft riding, fish trap, swap chest and board, cooking, and the Make buttons by hand. Touch, gamepad, narrow screens, sound.
 - Placing and riding by hand in the browser. Swapping a law item through the Trade window by hand (tested in code only).
 - The loop test with powers other than the two default ones. Its bot now waits longer for a storm at the stuck vane.
 
