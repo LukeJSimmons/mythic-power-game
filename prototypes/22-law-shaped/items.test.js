@@ -33,8 +33,8 @@ const laid = (law, way, kind = "raft", far = 300) => {
 
 test("a campfire, trap or raft takes its maker's law, at the end I choose", () => {
   for (const id of ["campfire", "fishtrap", "raft"]) assert.equal(made("size", "low", id).key, `${id}@size:low:0`);
-  assert.equal(made("weight", undefined).key, "raft@weight:high:0");
-  assert.equal(made("weight", "low", "fence").key, "fence");
+  assert.equal(made("weight", undefined).key, "raft");
+  assert.equal(made("weight", "low", "bench").key, "bench");
   assert.equal(itemName("raft@weight:low:0"), "Raft (light)");
 });
 

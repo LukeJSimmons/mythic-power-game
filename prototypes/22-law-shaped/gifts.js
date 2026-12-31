@@ -112,7 +112,7 @@ function hoistLifts(world, hero, dt) {
   const from = { x: hero.x, y: hero.y };
   outlandRides(world, hero, "hoisted", endsOf(hoist), true, "Up and over on the rope", dt);
   if (gap(from, hero) < FERRY.reach * 2) return;
-  for (const body of world.bodies) if (HOIST.loads.includes(body.kind) && !body.gone && gap(body, from) < HOIST.reach) Object.assign(body, { x: hero.x + (body.x - from.x) * 0.4, y: hero.y + (body.y - from.y) * 0.4, vx: 0, vy: 0 });
+  for (const body of world.bodies) if (HOIST.loads.includes(itemRoot(body.kind)) && !body.gone && gap(body, from) < HOIST.reach) Object.assign(body, { x: hero.x + (body.x - from.x) * 0.4, y: hero.y + (body.y - from.y) * 0.4, vx: 0, vy: 0 });
   hoist.frays = (hoist.frays ?? 0) + 1;
   if (hoist.frays >= HOIST.frays) world.mark({ type: "word", body: hoist, text: "The rope has frayed through", high: false, life: 2.4 });
 }

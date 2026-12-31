@@ -1,5 +1,14 @@
 const markTone = (tone) => ({ power: SIGNAL.high, high: SIGNAL.high, low: SIGNAL.low, foe: SIGNAL.danger, react: SIGNAL.reaction, shock: PAINT.bark, crash: PAINT.clay, miss: PAINT.stoneDark })[tone];
-const MARK_FLAT = { area: paintArea, pulse: paintPulse, dust: paintDust, fan: paintFan, made: (...all) => paintMadeMark(...all) };
+function paintWake(ctx, world, { x, y, angle, life }, age) {
+  const fade = 1 - age, wide = 9 + Math.min(1, age * life) * 8, before = ctx.globalAlpha;
+  ctx.globalAlpha = 0.25 + fade * 0.6;
+  for (const side of [-1, 1]) {
+    const out = angle + (side * Math.PI) / 2, at = (far, back) => [x + Math.cos(out) * far - Math.cos(angle) * back, (y + Math.sin(out) * far - Math.sin(angle) * back) * PAINT_SQUASH];
+    paintLine(ctx, [at(wide, 0), at(wide + 3, 16)], PAINT.wall, 3);
+  }
+  ctx.globalAlpha = before;
+}
+const MARK_FLAT = { area: paintArea, pulse: paintPulse, dust: paintDust, fan: paintFan, made: (...all) => paintMadeMark(...all), wake: (...all) => paintWake(...all) };
 const MARK_HIGH = { flow: paintFlow, lob: paintLob, chips: (...all) => paintChips(...all), yield: (...all) => paintYield(...all) };
 const BODY_TOP = { tree: 86, stump: 22, log: 32, crop: 50, fish: 14, boulder: 50, reed: 52, cloudreed: 80, bale: 40, ironstone: 34, shell: 20, rock: 38, chunk: 22, hero: 60, hound: 48, archer: 66, brute: 96, soil: 8, stone: 24, shot: 12 };
 
@@ -63,6 +72,7 @@ function paintPick(world, seen, life, before, unit) {
 function paintUnder(ctx, world, seen, view, aim, distance, picks) {
   for (const body of seen) if (body.made) paintMadeReach(ctx, body);
   for (const body of seen) if (body.make) paintItemRing(ctx, body);
+  for (const hero of world.players) paintCarriedGround(ctx, hero);
   for (const hero of world.players) paintBendGround(ctx, world, hero);
   if (Number.isFinite(aim) && !world.hero.down && !world.hero.placing) paintAim(ctx, world.areaOf(world.hero, aim, distance));
   for (const hero of world.players) if (hero === world.hero || hero.dashing) paintMovement(ctx, world, hero, hero === world.hero ? aim ?? 0 : hero.facing, distance);

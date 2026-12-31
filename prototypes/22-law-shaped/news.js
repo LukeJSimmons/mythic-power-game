@@ -3,7 +3,7 @@ const NEWS_NEUTRAL = {
   x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, facing: 0, windupLeft: 0, scale: 1, pace: 1, walk: 1, gravity: 1, lift: 0, pull: 0, bounce: 0.4, impact: 1, flung: 1, hold: 1, spring: 1,
   ghost: false, toughness: 1, slick: 0, sticky: 0, tall: 0, edge: 0, bite: 1, noise: 0, dials: {}, timers: {},
 };
-const NEWS_SKIPPED = new Set(["id", "kind", "bend", "input", "struck", "gone", "walked", "stoodFor", "steppedAt", "hurtAt", "turn", "by", "sore", "soreAt", "heldFor", "count", "heard", "heardAt", "firsts", "calmAt", "restsUntil", "swelling", "rests", "age", "wait", "grown", "thinksAt", "forcedUntil", "swamX", "swamY", "dry", "watched", "goneAt", "foesMetAt", "foesSeenAt", "wish", "fellAt", "upAt"]);
+const NEWS_SKIPPED = new Set(["id", "kind", "bend", "input", "struck", "gone", "walked", "stoodFor", "steppedAt", "hurtAt", "turn", "by", "sore", "soreAt", "heldFor", "count", "heard", "heardAt", "firsts", "calmAt", "restsUntil", "swelling", "rests", "age", "wait", "grown", "thinksAt", "forcedUntil", "swamX", "swamY", "dry", "watched", "goneAt", "foesMetAt", "foesSeenAt", "wish", "fellAt", "upAt", "hail", "lawCarried", "flying", "seatedAt", "helmedAt"]);
 const NEWS_FINE = new Set(["x", "y", "z", "vx", "vy", "vz"]);
 const NEWS_WORLD = ["gust", "offers", "board", "folk"];
 const NEWS_QUIET = new Set(["swept", "carried", "crushed", "swollen"]);
@@ -280,7 +280,7 @@ class Foresight {
     own.bend = own.power.bend.apart ? { ...GUESS_CALM, apart: true } : GUESS_CALM;
     own.power = { ...own.power, bend: own.bend };
     this.own = own;
-    this.solid = [...copies.values()].filter((body) => body !== own && body.isFoe && !body.soft && !body.ghost && gap(body, own) < GUESS.near + body.r);
+    this.solid = [...copies.values()].filter((body) => body !== own && body.puller !== own.id && body.isFoe && !body.soft && !body.ghost && gap(body, own) < GUESS.near + body.r);
     this.world = Object.assign(Object.create(seen), {
       time, hero: own, bodies: [...copies.values()], marks: [], later: [], seen: {}, acts: [], jolt: 0,
       mark: guessNothing, hurt: guessNothing, push: guessNothing, change: guessNothing, announceEvent: guessNothing, strike: guessNothing, tiedTo: () => [],
@@ -336,6 +336,21 @@ class Foresight {
     if (!own || own.down) return;
     for (const key of NEWS_GLIDES) truth.hero[key] = own[key] + slip[key];
     for (const key of GUESS_OWN) truth.hero[key] = own[key];
+    this.ride(truth.hero);
+    this.pull(truth.hero);
+  }
+
+  // What I pull is drawn from where I'm drawn, or it would trail my own guess.
+  pull(hero) {
+    const { to } = hero;
+    if (!to) return;
+    for (const cart of this.mirror.world.bodies) if (cart.puller === hero.id && cart.to) for (const key of NEWS_GLIDES) cart[key] = hero[key] + cart.to[key] - to[key];
+  }
+
+  // A seat moves in ways the guess can't walk, so it is drawn with the vehicle.
+  ride(hero) {
+    const { seat, to } = hero;
+    if (seat?.to && to) for (const key of NEWS_GLIDES) hero[key] = seat[key] + to[key] - seat.to[key];
   }
 
   takeActs() { return this.acts.splice(0); }

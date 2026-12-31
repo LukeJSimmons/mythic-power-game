@@ -373,6 +373,50 @@ test("someone far off keeps moving smoothly over an uneven line", () => {
   assert.ok(frozen / frames < 0.05, `${frozen} of ${frames} frames stood still`);
 });
 
+test("riding, I am drawn on the vehicle and never trail it", () => {
+  const world = new SharedValley({ random: makeRandom(4) }), hero = world.enter(keyOf("Ann"), "Ann"), reporter = new Reporter(world), viewer = { hero }, mirror = new Mirror(), sight = new Foresight(mirror);
+  const cart = world.add("runner", hero.x + 40, hero.y), wire = [], input = { x: 1, y: 0, aim: 0, distance: 100, hit: false, dash: false };
+  let worst = 0, rode = 0;
+  assert.ok(world.craft(hero, { do: "grab" }).ok, "a friend can ask to grab");
+  for (let i = 0; i < 200; i++) {
+    if (mirror.isReady) {
+      mirror.glide(1 / 60);
+      sight.step(1 / 60, input);
+      sight.show();
+      if (i % 2 === 0) wire.push({ at: i + 4, input: { type: "input", ...input, turn: sight.sent() } });
+      const drawn = mirror.world.hero, ride = mirror.world.bodies.find((body) => body.puller === drawn.id);
+      if (ride?.boarded && world.time - ride.boardedAt > 0.5) rode++, worst = Math.max(worst, gap(drawn, ride));
+    }
+    while (wire[0]?.at <= i) world.hear(hero, wire.shift().input);
+    world.step(1 / 60);
+    if (i % 3) continue;
+    reporter.look();
+    const news = JSON.parse(JSON.stringify(reporter.newsFor(viewer)));
+    sight.before();
+    mirror.take(news);
+    sight.after();
+    sight.show();
+  }
+  assert.ok(cart && rode > 30, `rode ${rode} frames`);
+  assert.ok(worst < 3, `${worst} apart`);
+});
+
+test("what I hold never bumps my own guess", () => {
+  const world = new SharedValley({ random: makeRandom(4) }), hero = world.enter(keyOf("Ann"), "Ann"), reporter = new Reporter(world), viewer = { hero }, mirror = new Mirror(), sight = new Foresight(mirror);
+  const cart = world.add("cart", hero.x + 45, hero.y);
+  assert.ok(world.craft(hero, { do: "grab" }).ok);
+  for (let i = 0; i < 9; i++) {
+    world.step(1 / 60);
+    if (i % 3) continue;
+    reporter.look();
+    const news = JSON.parse(JSON.stringify(reporter.newsFor(viewer)));
+    sight.before();
+    mirror.take(news);
+    sight.after();
+  }
+  assert.ok(sight.solid && !sight.solid.some((body) => body.id === cart.id));
+});
+
 test("walking is guessed ahead of the server and agrees with it", () => {
   const world = new SharedValley({ random: makeRandom(4) }), hero = world.enter(keyOf("Ann"), "Ann"), reporter = new Reporter(world), viewer = { hero }, mirror = new Mirror(), sight = new Foresight(mirror);
   const wire = [];

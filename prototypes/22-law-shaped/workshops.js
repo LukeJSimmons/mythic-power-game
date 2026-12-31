@@ -18,7 +18,7 @@ function recipeTraces(world, hero) {
   const asleep = [...(world.areas?.values() ?? [])].flatMap(({ things }) => things);
   const ids = new Set([...Object.keys(hero.kit ?? {}).map(itemKind), ...Object.keys(hero.looks?.owned ?? {}), ...Object.keys(hero.worn ?? {}).map(itemKind), ...[...world.bodies, ...asleep].filter(({ gone }) => !gone).map(({ kind }) => kind)]);
   for (const item of [hero.pack, hero.stores].flatMap(goodsKeys)) if (recipeRefined(item)) ids.add(recipeRefined(item).near);
-  if (ids.has("campfire")) for (const id of ["grilledFish", "stew", "trailBread"]) ids.add(id);
+  if ([...ids].some((id) => itemRoot(id) === "campfire")) for (const id of ["grilledFish", "stew", "trailBread"]) ids.add(id);
   return [...ids].filter((id) => Object.hasOwn(CRAFTS, id));
 }
 
@@ -74,3 +74,35 @@ const RECIPES = {
     return said.join(" ");
   },
 };
+
+const recipeChains = (from) => Object.keys(CRAFTS).filter((id) => CRAFTS[id].from === from).flatMap((id) => {
+  const further = recipeChains(id);
+  return further.length ? further.map((chain) => [id, ...chain]) : [[id]];
+});
+
+// A null holds the place of a recipe not yet known, so a known later tier stays in its column.
+function recipeShelves(knows) {
+  const known = (id) => (knows(id) ? id : null);
+  const cooked = Object.keys(CRAFTS).filter((id) => CRAFTS[id].near === "campfire" && !CRAFTS[id].from);
+  const [first, ...others] = Object.entries(WORKSHOPS).map(([kind, ids]) => [kind, ids.filter((id) => !cooked.includes(id))]);
+  return [first, ["campfire", cooked], ...others].map(([kind, ids]) => {
+    const rows = [], singles = [];
+    for (const base of ids.filter((id) => !CRAFTS[id].from)) {
+      const paths = recipeChains(base).map((chain) => chain.map(known).slice(0, chain.findLastIndex(knows) + 1)).filter((path) => path.length);
+      if (paths.length) rows.push({ base: known(base), paths });
+      else if (knows(base)) singles.push(base);
+    }
+    const builds = Object.keys(WORKSHOPS).filter((id) => (CRAFTS[id].near ?? id) === kind && knows(id));
+    return { kind, isKnown: knows(kind), builds, rows, singles };
+  }).filter(({ isKnown, builds, rows, singles }) => isKnown || builds.length || rows.length || singles.length);
+}
+
+const recipePasses = (filters, state) => Object.entries(filters).every(([name, isOn]) => !isOn || state[name]);
+
+function recipeSieve(shelves, only, matches) {
+  return shelves.map(({ kind, builds, rows, singles }) => {
+    const hits = rows.map(({ base, paths }) => [base, ...paths.flat()].some((id) => id && matches(id)));
+    const kept = singles.filter(matches), built = builds.filter(matches);
+    return { kind, builds: built, rows: hits, singles: kept, isShown: (only === "all" || only === kind) && (built.length > 0 || kept.length > 0 || hits.includes(true)) };
+  });
+}

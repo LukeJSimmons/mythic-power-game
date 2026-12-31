@@ -36,7 +36,7 @@ t("fish trap",()=>{
 });
 t("cross lake",()=>{
   const x=6900, y=MAP.shore(x)+60; put("raft",{x,y},{x,y:y-140});
-  const raft=B.everything(bot,"raft").at(-1); B.walk(bot,raft,4,8);
+  const raft=B.everything(bot,"raft").at(-1); B.walk(bot,raft,4,8); B.act(bot,{do:"grab"});
   B.walk(bot,MAP.lake.island,30,MAP.lake.island.r-60);
   if(!h().firsts["crossed stillwater"]) throw new Error("no island "+Math.round(h().x)+","+Math.round(h().y));
 });

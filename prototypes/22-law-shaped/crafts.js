@@ -20,7 +20,7 @@ const CRAFTS = {
   fireBrick: { name: "Brick", group: "refine", cost: { stone: 5 }, near: "kiln", makes: { goods: "brick", count: 5 }, text: "I fire stone into brick." },
   dryFish: { name: "Dried fish", group: "refine", cost: { fish: 5 }, near: "rack", makes: { goods: "dried-fish", count: 5 }, text: "I dry fish so it keeps." },
   dryFood: { name: "Dried food", group: "refine", cost: { food: 5 }, near: "rack", makes: { goods: "dried-food", count: 5 }, text: "I dry food so it keeps." },
-  cart: { name: "Cart", group: "handy", cost: { wood: 12, stone: 2 }, near: "bench", makes: { thing: "cart" }, text: "I push this into logs and stones to load it, then push it home to unload." },
+  cart: { name: "Cart", group: "handy", cost: { wood: 12, stone: 2 }, near: "bench", makes: { thing: "cart" }, text: "I grab this, push it into logs and stones to load it, then take it home to unload." },
   raft: { name: "Raft", group: "handy", cost: { planks: 5, wood: 5 }, near: "sawbench", makes: { thing: "raft" }, text: "I ride the river on this, faster than I can walk." },
   sprinkler: { name: "Sprinkler", group: "handy", cost: { wood: 4, stone: 6 }, near: "bench", makes: { thing: "sprinkler" }, text: "I water crops with this so they ripen sooner, and a bigger one reaches more." },
   fishtrap: { name: "Fish trap", group: "handy", cost: { wood: 6, food: 1 }, near: "bench", makes: { thing: "fishtrap" }, text: "I leave this in the river to fill. Fish I chase into it teach me too." },
@@ -41,8 +41,8 @@ const CRAFT = { reach: 170, spare: 15, near: 200, take: 110, most: 20, crowd: 60
 const CRAFT_MEALS = { trailMeal: { hides: 60 }, grilledFish: { mends: 25, pace: 5 }, stew: { mends: 60, pace: 4 }, trailBread: { strides: 120 } };
 const CRAFT_STRIDE = 1.25;
 const CRAFT_SPRING = { up: 360, across: 290, falls: 200, thud: 330 };
-const CRAFT_CART = { holds: 24, floats: 22, speed: 300, scoops: 12, looks: 0.2, slips: 48, steers: 8, brakes: 0.35, least: 50 };
-const CRAFT_RAFT = { speed: 340, least: 150, most: 480, steers: 6 };
+const CRAFT_CART = { holds: 24, floats: 22, speed: 300, scoops: 12, looks: 0.2, slips: 48, grabs: 44, steers: 8, brakes: 0.35, least: 50 };
+const CRAFT_RAFT = { speed: 340, least: 150, most: 480 };
 const CRAFT_TRAP = { seconds: 40, holds: 6 };
 const CRAFT_WATER = { each: 0.5, quickens: 1.5 };
 const CRAFT_GOODS = ["wood", "food", "fish", "stone", "ore", "planks", "cloth", "brick", "dried-fish", "dried-food", "reeds", "pearls", "spring-stone", "cloud-wool", "cloud-hoist", "sky-iron", "wind-vane", "glow-shard", "glowstone", "hides", "relics", "young-creature"];
@@ -72,9 +72,9 @@ const GOODS_ABOUT = {
 };
 const CRAFT_WEARS = { raft: 240, springboard: 40, ridgeBoots: 240, seamLantern: 240, wardPost: 180 };
 const CRAFT_WORN = 0.75;
-const CRAFT_WARD = { keeps: 240, wakes: 200 };
-const craftJoined = new Set(["fence", "windbreak"]), craftFree = new Set(["cart", "raft", "planks"]);
-const craftWatered = new WeakMap(), craftPushed = new WeakMap(), craftCounted = new WeakMap();
+const CRAFT_WARD = { wakes: 200 };
+const craftJoined = new Set(["fence", "windbreak"]), craftFree = new Set(["cart", "raft", "planks", "spotlight"]);
+const craftWatered = new WeakMap(), craftPushed = new WeakMap(), craftCounted = new WeakMap(), craftWas = new WeakMap();
 const craftSprung = new WeakSet();
 const craftSenses = { world: null, time: -1, movers: [] };
 
@@ -114,32 +114,52 @@ function craftThrows(world, board) {
       Object.assign(body, { vx: body.vx * share, vy: body.vy * share });
     }
     craftSprung.add(body);
+    keysLends(world, body, board);
     world.mark({ type: "pulse", x: board.x, y: board.y, r: board.r * 1.6, tone: "power" });
     if (body.kind === "hero") craftWearsOut(world, board, 1);
     if (board.gone) return;
   }
 }
 
-function craftRolls(world, cart) {
-  const hero = craftPushed.get(cart);
-  if (!hero) return;
-  const wish = hero.wish ?? { x: 0, y: 0 }, size = Math.hypot(wish.x, wish.y), away = gap(hero, cart), side = angleTo(hero, cart);
-  const isAhead = wish.x * Math.cos(side) + wish.y * Math.sin(side) > -0.3 * size;
-  if (hero.gone || hero.down || hero.ghost || cart.ghost || hero.dashing || cart.z > 40 || !size || !isAhead || away > hero.r + cart.r + CRAFT_CART.slips) {
-    craftPushed.delete(cart);
-    if (!size) Object.assign(cart, { vx: cart.vx * CRAFT_CART.brakes, vy: cart.vy * CRAFT_CART.brakes });
-    return;
-  }
-  const ahead = hero.r + cart.r + 1, most = Math.min(CRAFT_CART.speed, hero.walkSpeed * hero.walk * hero.pace * clamp(1.15 / Math.sqrt(craftHeft(cart)), 0.4, 1.3));
-  const pace = Math.min(most, hero.walkSpeed * hero.walk * hero.pace) * (hero.wades ? WADE : 1);
-  if (cart.pace < 1) Object.assign(hero, { cartedAt: world.time, cartSpeed: Math.max(CRAFT_CART.least, CRAFT_CART.speed * cart.pace) });
-  const vx = wish.x * pace + (hero.x + (wish.x / size) * ahead - cart.x) * CRAFT_CART.steers, vy = wish.y * pace + (hero.y + (wish.y / size) * ahead - cart.y) * CRAFT_CART.steers;
-  const share = Math.min(1, most / (Math.hypot(vx, vy) || 1)) / cart.pace;
-  Object.assign(cart, { vx: vx * share, vy: vy * share, angle: Math.atan2(wish.y, wish.x) });
+const craftIsBoat = (thing) => itemRoot(thing.kind) === "raft";
+const craftIsRide = (thing) => !thing.gone && (itemRoot(thing.kind) === "cart" || craftIsBoat(thing));
+// A raft made ghostly by its own law still carries, or it could never be ridden.
+const craftIsAiry = (thing) => thing.ghost && !(craftIsBoat(thing) && itemLaws(thing.make).some(({ law, end }) => law === "solidity" && end === "low"));
+
+function craftLetsGo(thing) {
+  const hero = craftPushed.get(thing);
+  if (hero?.helm === thing) hero.helm = null;
+  craftPushed.delete(thing);
+  Object.assign(thing, { puller: null, boarded: false, ranFrom: null });
+}
+
+// What I've grabbed is part of me: it goes where I go, with no motion of its own.
+function craftFollows(world, thing) {
+  const hero = craftPushed.get(thing);
+  if (!hero) return void Object.assign(thing, { puller: null, boarded: false, ranFrom: null });
+  const far = hero.r + thing.r + CRAFT_CART.slips * 2;
+  if (hero.gone || hero.down || hero.washing || craftIsAiry(thing) || (hero.ghost && !craftIsBoat(thing)) || gap(hero, thing) > far) return craftLetsGo(thing);
+  // A leap or a dash can clear the shore: the boat stays behind in the water.
+  if (craftIsBoat(thing) && !thing.flying && !MAP.isWater(hero.x, hero.y)) return craftLetsGo(thing);
+  const wish = hero.wish ?? { x: 0, y: 0 }, isMoving = Boolean(wish.x || wish.y);
+  if (isMoving) thing.angle = Math.atan2(wish.y, wish.x);
+  if (thing.kind === "runner") handyBoards(world, thing, hero, isMoving);
+  const out = thing.boarded ? Math.max(0, 1 - (world.time - thing.boardedAt) / HANDY_RIDE.climbs) : 1;
+  const ahead = craftIsBoat(thing) ? 0 : (hero.r + thing.r + 1) * out, angle = thing.angle ?? hero.facing;
+  Object.assign(thing, {
+    x: hero.x + Math.cos(angle) * ahead, y: hero.y + Math.sin(angle) * ahead,
+    vx: (hero.vx * hero.pace) / thing.pace, vy: (hero.vy * hero.pace) / thing.pace,
+  });
+  if (craftIsBoat(thing)) return;
+  thing.z = thing.boarded ? 0 : hero.z;
+  const heft = clamp(1 / Math.sqrt(craftHeft(thing)), 0.4, 1.3) * Math.min(1, Math.max(thing.pace, CRAFT_CART.least / CRAFT_CART.speed));
+  const share = handyQuick(world, thing) * (thing.boarded ? HANDY_RIDE.pace / THINGS[thing.kind].quick : 1) * buildingCartPace(world, thing) * heft;
+  if (share > 1) Object.assign(hero, { quickAt: world.time, quickSpeed: KINDS.hero.walkSpeed * share });
+  if (share < 1) Object.assign(hero, { cartedAt: world.time, cartSpeed: KINDS.hero.walkSpeed * share });
 }
 
 function craftLoads(world, cart) {
-  craftRolls(world, cart);
+  craftFollows(world, cart);
   cart.z = Math.min(cart.z, CRAFT_CART.floats);
   const held = goodsKeys(cart).reduce((sum, item) => sum + cart[item], 0);
   if (held && MAP.isHome(cart.x, cart.y)) {
@@ -155,7 +175,7 @@ function craftLoads(world, cart) {
     world.mark({ type: "word", body: cart, text: `${held} goods brought home`, high: true, life: 1.4 });
     return;
   }
-  let room = Math.round(CRAFT_CART.holds * craftBulk(cart) ** 1.5) - held;
+  let room = Math.round((THINGS[cart.kind].holds ?? CRAFT_CART.holds) * craftBulk(cart) ** 1.5) - held;
   if (room <= 0 || cart.ghost || (world.time < (craftCounted.get(cart) ?? 0) && world.isResting(cart))) return;
   craftCounted.set(cart, world.time + CRAFT_CART.looks);
   for (const body of world.bodies) {
@@ -170,33 +190,35 @@ function craftLoads(world, cart) {
   }
 }
 
+const craftSeats = (world, hero, vehicle) => Object.assign(hero, { seat: vehicle, seatedAt: world.time });
+
 function craftFloats(world, raft, dt) {
-  // A raft made ghostly by its own law still carries, or it could never be ridden.
-  if (raft.ghost && !raft.make?.startsWith("solidity:low:")) return;
-  const aboard = world.players.filter((hero) => !hero.down && hero.z < 40 && gap(hero, raft) < raft.r + 6);
-  const rider = nearestTo(raft, aboard.filter(({ wish }) => wish?.x || wish?.y)) ?? nearestTo(raft, aboard);
+  const was = craftWas.get(raft) ?? raft;
+  craftFollows(world, raft);
+  craftWas.set(raft, { x: raft.x, y: raft.y });
+  const rider = craftPushed.get(raft);
   if (!rider) return;
-  const { x = 0, y = 0 } = rider.wish ?? {}, isSteered = Boolean(x || y);
-  if (!isSteered && gap(rider, raft) < 3) return;
-  const speed = clamp(CRAFT_RAFT.speed / Math.sqrt(craftHeft(raft)), CRAFT_RAFT.least, CRAFT_RAFT.most), off = { x: (rider.x - raft.x) * CRAFT_RAFT.steers, y: (rider.y - raft.y) * CRAFT_RAFT.steers };
-  const way = isSteered ? { x: rider.vx * rider.pace + off.x, y: rider.vy * rider.pace + off.y } : off, angle = Math.atan2(way.y, way.x), size = Math.hypot(way.x, way.y);
-  if (!MAP.isWater(raft.x + Math.cos(angle) * 20, raft.y + Math.sin(angle) * 20)) return;
-  const share = Math.min(1, (speed * 1.3) / (size || 1)) / raft.pace;
-  Object.assign(raft, { vx: way.x * share, vy: way.y * share, ...(isSteered && { angle: Math.atan2(y, x) }) });
-  if (!isSteered) return;
+  const sails = (THINGS[raft.kind].sails ?? 1) * (handyIsSailed(world, raft) ? HANDY_SAIL.quick : 1);
+  const speed = clamp(CRAFT_RAFT.speed / Math.sqrt(craftHeft(raft)), CRAFT_RAFT.least, CRAFT_RAFT.most) * sails;
+  Object.assign(rider, { helm: raft, helmedAt: world.time, raftedAt: world.time, raftSpeed: speed });
+  const dx = raft.x - was.x, dy = raft.y - was.y;
+  if (!dx && !dy) return;
   craftWearsOut(world, raft, dt);
-  Object.assign(rider, { raftedAt: world.time, raftSpeed: speed });
-  for (const friend of aboard) if (friend !== rider && !friend.wish?.x && !friend.wish?.y) Object.assign(friend, { x: friend.x + way.x * share * raft.pace * dt, y: friend.y + way.y * share * raft.pace * dt });
+  for (const friend of world.players) {
+    if (friend === rider || friend.down || friend.z >= 40 || gap(friend, was) >= raft.r + 6) continue;
+    Object.assign(friend, { x: friend.x + dx, y: friend.y + dy });
+    if (!friend.wish?.x && !friend.wish?.y) craftSeats(world, friend, raft);
+  }
 }
 
-function craftWaters(world, sprinkler, seconds) {
+function craftWaters(world, sprinkler, seconds, isWet = (crop) => gap(crop, sprinkler) <= CRAFTING.reachOf(sprinkler)) {
   sprinkler.wait = (sprinkler.wait ?? 0) + seconds;
   if (sprinkler.wait < CRAFT_WATER.each) return;
   const spent = sprinkler.wait, reach = CRAFTING.reachOf(sprinkler);
   sprinkler.wait = 0;
   let helped = false;
   for (const crop of world.bodies) {
-    if (crop.kind !== "crop" || crop.gone || crop.ripe >= 1 || gap(crop, sprinkler) > reach) continue;
+    if (crop.kind !== "crop" || crop.gone || crop.ripe >= 1 || !isWet(crop)) continue;
     const last = craftWatered.get(crop);
     if (last && last.by !== sprinkler && last.until > world.time) continue;
     craftWatered.set(crop, { by: sprinkler, until: world.time + CRAFT_WATER.each * 1.5 });
@@ -206,7 +228,7 @@ function craftWaters(world, sprinkler, seconds) {
   if (helped && Math.floor(world.time / 2) !== Math.floor((world.time - spent) / 2)) world.mark({ type: "pulse", x: sprinkler.x, y: sprinkler.y, r: reach, tone: "low", life: 0.7 });
 }
 
-const craftTrapHolds = (trap) => Math.max(1, Math.round(CRAFT_TRAP.holds * craftBulk(trap) ** 1.5));
+const craftTrapHolds = (trap) => Math.max(1, Math.round((THINGS[trap.kind].holds ?? CRAFT_TRAP.holds) * craftBulk(trap) ** 1.5));
 
 function craftFishes(trap, seconds) {
   const most = craftTrapHolds(trap), held = craftCount(trap, "fish");
@@ -238,7 +260,7 @@ function craftEmpties(world, hero, trap) {
 function craftShelters(world, screen) {
   const { gust } = world;
   if (!gust || world.time < gust.from || screen.ghost) return;
-  const reach = CRAFTING.reachOf(screen), wide = screen.r * 2.2;
+  const reach = CRAFTING.reachOf(screen), wide = screen.r * (THINGS[screen.kind].wide ?? 2.2);
   for (const body of world.bodies) {
     if (body === screen || body.gone || body.rooted) continue;
     const x = body.x - screen.x, y = body.y - screen.y;
@@ -266,13 +288,14 @@ function craftWarms(world, fire) {
 
 function craftWards(world, post, dt) {
   let isBurning = false;
+  const keeps = KEYS_WARDS[post.kind];
   for (const foe of world.foes) {
     const away = gap(foe, post);
-    if (!foe.isHostile || foe.gone || away > CRAFT_WARD.keeps + CRAFT_WARD.wakes) continue;
+    if (!foe.isHostile || foe.gone || away > keeps + CRAFT_WARD.wakes) continue;
     isBurning = true;
-    if (away >= CRAFT_WARD.keeps) continue;
+    if (away >= keeps) continue;
     const angle = angleTo(post, foe);
-    Object.assign(foe, { x: post.x + Math.cos(angle) * CRAFT_WARD.keeps, y: post.y + Math.sin(angle) * CRAFT_WARD.keeps, vx: 0, vy: 0 });
+    Object.assign(foe, { x: post.x + Math.cos(angle) * keeps, y: post.y + Math.sin(angle) * keeps, vx: 0, vy: 0 });
   }
   if (isBurning) craftWearsOut(world, post, dt);
 }
@@ -287,11 +310,7 @@ Object.assign(THINGS, {
   springboard: craftMade({ r: 22, soft: true, step: craftThrows }),
   cart: craftMade({
     r: 24, hp: 45, mass: 1.6, grip: 260, rooted: false, step: craftLoads,
-    touched(world, cart, hero) {
-      cart.by = hero;
-      const angle = angleTo(hero, cart), wish = hero.wish ?? { x: 0, y: 0 };
-      if (wish.x * Math.cos(angle) + wish.y * Math.sin(angle) > 0.3 && !cart.ghost && !hero.ghost && !hero.dashing) craftPushed.set(cart, hero);
-    },
+    touched(world, cart, hero) { cart.by = hero; },
   }),
   raft: craftMade({ r: 40, mass: 2, grip: 420, rooted: false, soft: true, carries: true, floats: true, step: craftFloats }),
   sprinkler: craftMade({ r: 14, step: (world, body, dt) => craftWaters(world, body, dt), wake(world, body, seconds) { body.wait = (body.wait ?? 0) + Math.max(0, seconds); } }),
@@ -311,6 +330,20 @@ Object.assign(THINGS, {
   scarecrow: craftMade({ r: 14, mass: 1.5, step: craftScares }),
 });
 
+const craftBases = (kit, from) => Object.keys(kit ?? {}).filter((key) => itemKind(key) === from && craftCount(kit, key) && (!itemTakesLaw(from) || itemLaw(itemMake(key)))).sort();
+const craftOld = (hero, id, of) => {
+  const bases = craftBases(craftStock(hero), CRAFTS[id].from);
+  return bases.includes(of) ? of : bases[0];
+};
+
+function craftConsume(hero, key) {
+  if (CRAFTS[itemKind(key)].makes.look) return lookLoses(hero, itemKind(key));
+  craftUse(hero, key);
+  if (hero.holding === key && !craftCount(hero.kit, key)) Object.assign(hero, { holding: null, placing: null });
+  const [, ...rest] = [...(hero.worn?.[key] ?? [])].sort((a, b) => b - a);
+  if (hero.worn?.[key]) hero.worn = { ...hero.worn, [key]: rest };
+}
+
 const craftNear = (world, hero) => world.bodies.filter((body) => !body.gone && !["chunk", "shot", "seed", "fish"].includes(body.kind) && gap(body, hero) < CRAFT.looks + body.r);
 
 function craftCrowds(world, { x, y }) {
@@ -322,15 +355,16 @@ function craftCrowds(world, { x, y }) {
 }
 
 function craftBlocked(kind, x, y, near) {
-  const { r, floats = false, soft = false, carries = false } = THINGS[kind];
+  const { r, floats = false, soft = false, carries = false, cliffs = false, wet = false } = THINGS[kind];
+  if (handyMounts(kind, { x, y }, near)) return "";
   const edges = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]];
   if (x < r || y < r || x > MAP.width - r || y > MAP.height - r) return "That's past the edge of the valley";
-  if (floats && !MAP.isWater(x, y)) return "This needs water";
-  if (floats && !["raft", "fishtrap"].includes(kind) && edges.some(([dx, dy]) => MAP.isDeep(x + dx, y + dy))) return "The current is too strong here";
+  if (floats && !MAP.isWater(x, y) && !(cliffs && MAP.isWall(x, y))) return "This needs water";
+  if (floats && !["raft", "fishtrap"].includes(itemRoot(kind)) && edges.some(([dx, dy]) => MAP.isDeep(x + dx, y + dy))) return "The current is too strong here";
   for (const [dx, dy] of edges) {
-    if (MAP.isWall(x + dx, y + dy)) return "The cliff is in the way";
+    if (!cliffs && MAP.isWall(x + dx, y + dy)) return "The cliff is in the way";
     if (MAP.isHouse(x + dx, y + dy)) return "A house is in the way";
-    if (!floats && MAP.isWater(x + dx, y + dy)) return "Not in the water";
+    if (!floats && !wet && MAP.isWater(x + dx, y + dy)) return "Not in the water";
     if (!floats && MAP.onBridge(x + dx, y + dy)) return "That would block the bridge";
   }
   if (PLACE.posts.some((post) => gap(post, { x, y }) < post.r + r)) return "A house is in the way";
@@ -338,16 +372,16 @@ function craftBlocked(kind, x, y, near) {
   if (!soft && MAP.ramps.some((ramp) => gap(ramp, { x, y }) < ramp.r + r)) return "That would block the way up";
   for (const body of near) {
     if (body.kind === "hero" && soft) continue;
-    const away = gap(body, { x, y }), isDeck = carries && KINDS[body.kind].carries, isJoined = craftJoined.has(kind) && craftJoined.has(body.kind);
+    const away = gap(body, { x, y }), isDeck = carries && KINDS[body.kind].carries, isJoined = craftJoined.has(itemRoot(kind)) && craftJoined.has(itemRoot(body.kind));
     if (away < (isDeck ? Math.min(r, body.r) * 0.8 : isJoined ? (body.r + r) * 0.6 : body.r + r - 3)) return body.kind === "hero" ? "Someone is standing there" : "Something's in the way";
   }
   return "";
 }
 
 function craftJoins(kind, x, y, angle, near) {
-  const { r } = THINGS[kind], isDeck = kind === "planks", eighth = Math.PI / 4;
-  if (!isDeck && !craftJoined.has(kind)) return { x, y, angle };
-  const long = isDeck ? 0.92 : 1, others = near.filter((body) => (isDeck ? body.kind === kind : craftJoined.has(body.kind)) && Number.isFinite(body.angle) && gap(body, { x, y }) < (body.r + r) * long + CRAFT.joins);
+  const { r } = THINGS[kind], isDeck = itemRoot(kind) === "planks", eighth = Math.PI / 4;
+  if (!isDeck && !craftJoined.has(itemRoot(kind))) return { x, y, angle };
+  const long = isDeck ? 0.92 : 1, others = near.filter((body) => (isDeck ? itemRoot(body.kind) === "planks" : craftJoined.has(itemRoot(body.kind))) && Number.isFinite(body.angle) && gap(body, { x, y }) < (body.r + r) * long + CRAFT.joins);
   let best = { x, y, angle }, least = isDeck ? CRAFT.joins * 2 : CRAFT.joins;
   for (const other of others) for (const end of [0, Math.PI]) for (const turn of isDeck ? [-1, 0, 1] : [-2, -1, 0, 1, 2]) {
     const out = other.angle + end, way = out + turn * eighth;
@@ -373,6 +407,22 @@ const craftNearest = (world, hero, reach, isWanted) => nearestTo(hero, world.bod
 const craftSources = (world, hero) => [hero.pack, MAP.isHome(hero.x, hero.y) ? (hero.stores ??= {}) : {}];
 
 const CRAFT_ACTS = {
+  grab(world, hero) {
+    const cart = CRAFTING.cartFor(world, hero);
+    if (!cart) return craftSay(world, hero, false, "There's nothing here to grab");
+    if (craftPushed.get(cart) === hero) {
+      craftLetsGo(cart);
+      Object.assign(cart, { vx: cart.vx * CRAFT_CART.brakes, vy: cart.vy * CRAFT_CART.brakes });
+      return craftSay(world, hero, true, "Let go");
+    }
+    if (craftPushed.has(cart)) return craftSay(world, hero, false, "Someone has it");
+    if (craftIsAiry(cart)) return craftSay(world, hero, false, "My hand goes through it");
+    if (craftIsBoat(cart) && !MAP.isWater(hero.x, hero.y)) return craftSay(world, hero, false, "I need to be aboard first");
+    craftPushed.set(cart, hero);
+    Object.assign(cart, { puller: hero.id, by: hero });
+    return craftSay(world, hero, true, "Got it");
+  },
+
   takeOut(world, hero, { id }) {
     if (!MAP.isHome(hero.x, hero.y)) return craftSay(world, hero, false, "My storage is at home");
     const count = goodsCount(hero.stores, id);
@@ -393,10 +443,14 @@ const CRAFT_ACTS = {
     return craftSay(world, hero, true, "Stored at home");
   },
 
-  make(world, hero, { id, way }) {
+  make(world, hero, { id, way, of }) {
     const { ok, why } = CRAFTING.check(world, hero, id);
     if (!ok) return craftSay(world, hero, false, why);
-    const { cost, makes, name } = CRAFTS[id];
+    const { cost, makes, name, from } = CRAFTS[id];
+    const old = from && craftOld(hero, id, of);
+    if (lookIsOwned(hero, id) && !(itemTakesLaw(id) && ["low", "high"].includes(way))) return craftSay(world, hero, false, "I have one already");
+    const joined = from && itemTakesLaw(id) ? itemJoin(itemMake(old), way, hero) : null;
+    if (joined?.why) return craftSay(world, hero, false, joined.why);
     for (const [item, count] of goodsPlan(craftSources(world, hero), cost).take) goodsSpend(craftSources(world, hero), item, count);
     if (makes.goods) {
       const station = CRAFTING.workshopFor(world, hero, CRAFTS[id].near);
@@ -406,11 +460,29 @@ const CRAFT_ACTS = {
       return craftSay(world, hero, true, `${name} made`);
     }
     if (makes.look) hero.looks = { ...hero.looks, owned: { ...hero.looks?.owned, [id]: true }, [makes.slot]: makes.look };
-    const key = itemTakesLaw(id) && hero.power?.lawId ? itemKey(id, `${hero.power.lawId}:${way === "low" ? "low" : "high"}:${hero.seller ?? 0}`) : id;
+    const fresh = itemTakesLaw(id) && hero.power?.lawId && ["low", "high"].includes(way) ? `${hero.power.lawId}:${way}:${hero.seller ?? 0}` : "";
+    const key = itemKey(id, from ? joined?.make ?? itemMake(old) : fresh);
+    if (from) craftConsume(hero, old);
+    if (makes.look) lookGains(hero, id, itemMake(key));
     if (!makes.look) hero.kit = { ...hero.kit, [key]: craftCount(hero.kit, key) + (makes.count ?? 1) };
     world.mark({ type: "made", x: hero.x, y: hero.y, r: 40, life: 0.7 });
     return craftSay(world, hero, true, `${itemName(key)} made`);
   },
+
+  carry(world, hero, { id }) {
+    if (id === null) return void (hero.carried = null) ?? { ok: true, why: "" };
+    const isGear = KEYS_GEAR.has(itemRoot(itemKind(id)));
+    if (!isGear && !BUILDING_CARRIED.has(itemKind(id))) return { ok: false, why: "I can't carry that alight" };
+    const key = itemHeld(hero.kit, id);
+    if (key === undefined) return craftSay(world, hero, false, "I don't have one of those");
+    if (isGear) {
+      const { [key]: count, ...rest } = hero.kit;
+      hero.kit = { ...rest, [key]: count };
+    } else hero.carried = key;
+    return { ok: true, why: "" };
+  },
+
+  throw: (world, hero, { id }) => (id ? foodThrows(world, hero, id) : keysThrows(world, hero)),
 
   hold(world, hero, { id }) {
     if (id !== null && !(typeof id === "string" && CRAFTING.knows(itemKind(id)) && CRAFTS[itemKind(id)].makes.thing)) return { ok: false, why: "That can't be placed" };
@@ -438,17 +510,21 @@ const CRAFT_ACTS = {
   },
 
   eat(world, hero, { id }) {
-    if (!CRAFTING.knows(id) || !Object.hasOwn(CRAFT_MEALS, id)) return { ok: false, why: "I can't eat that" };
-    if (!craftCount(hero.kit, id)) return craftSay(world, hero, false, "I don't have any");
-    const { mends, pace, strides, hides } = CRAFT_MEALS[id];
-    if (mends && hero.hp >= hero.maxHp) return craftSay(world, hero, false, "I'm not hurt");
-    if (mends && hero.meal > 0) return craftSay(world, hero, false, "I'm still eating");
-    if (strides && hero.strideUntil > world.time + strides / 2) return craftSay(world, hero, false, "I'm full of bread already");
-    if (hides && hero.unseenUntil > world.time + hides / 2) return craftSay(world, hero, false, "I'm still unnoticed");
-    craftUse(hero, id);
+    const kind = typeof id === "string" ? itemKind(id) : "";
+    if (!CRAFTING.knows(kind) || !Object.hasOwn(CRAFT_MEALS, kind)) return { ok: false, why: "I can't eat that" };
+    const key = itemHeld(hero.kit, id);
+    if (key === undefined) return craftSay(world, hero, false, "I don't have any");
+    const meal = CRAFT_MEALS[itemKind(key)], { mends, pace, strides, hides, fries, hearty, trail, covers } = meal, law = itemLaw(itemMake(key));
+    const isWanted = law || fries || hearty || trail || covers;
+    if (!isWanted && mends && hero.hp >= hero.maxHp) return craftSay(world, hero, false, "I'm not hurt");
+    if (!isWanted && mends && hero.meal > 0) return craftSay(world, hero, false, "I'm still eating");
+    if (!isWanted && strides && hero.strideUntil > world.time + Math.min(strides, 600) / 2) return craftSay(world, hero, false, "I'm full of bread already");
+    if (!isWanted && hides && hero.unseenUntil > world.time + hides / 2) return craftSay(world, hero, false, "I'm still unnoticed");
+    craftUse(hero, key);
     if (hides) Object.assign(hero, { unseen: true, unseenUntil: world.time + hides });
     else if (mends) Object.assign(hero, { meal: mends, mealPace: pace });
     else hero.strideUntil = world.time + strides;
+    foodEaten(world, hero, meal, key);
     return craftSay(world, hero, true, mends ? "That's better" : hides ? "Nobody will notice me" : "Ready for a long walk");
   },
 
@@ -501,15 +577,17 @@ function craftUse(hero, id) {
 
 function craftTends(world, hero, dt) {
   if (hero.unseen && !(hero.unseenUntil > world.time)) hero.unseen = false;
-  const isWarm = hero.warmed === world.time, isStriding = hero.strideUntil > world.time, isAfloat = hero.raftedAt === world.time, isCarting = hero.cartedAt === world.time;
-  if (!isWarm && !isStriding && !isAfloat && !isCarting && !(hero.meal > 0)) {
-    if (hero.strideUntil || hero.raftSpeed || hero.cartSpeed) Object.assign(hero, { walkSpeed: KINDS.hero.walkSpeed, strideUntil: 0, raftSpeed: 0, cartSpeed: 0 });
+  const isWarm = hero.warmed === world.time, isRoading = hero.roadUntil > world.time, isStriding = hero.strideUntil > world.time, isAfloat = hero.raftedAt === world.time, isCarting = hero.cartedAt === world.time, isQuick = hero.quickAt === world.time;
+  if (!isWarm && !isRoading && !isStriding && !isAfloat && !isCarting && !isQuick && !(hero.meal > 0)) {
+    if (hero.strideUntil || hero.roadUntil || hero.raftSpeed || hero.cartSpeed || hero.quickSpeed) Object.assign(hero, { walkSpeed: KINDS.hero.walkSpeed, strideUntil: 0, roadUntil: 0, raftSpeed: 0, cartSpeed: 0, quickSpeed: 0 });
     return;
   }
   const isPeaceful = !world.bodies.some((body) => body.isHostile && !body.gone && gap(body, hero) < CRAFT.peace);
   const isCalm = !hero.down && isPeaceful && world.time - (hero.hurtAt ?? -99) > CRAFT.calm;
   if (!isAfloat) hero.raftSpeed = 0;
   hero.walkSpeed = hero.raftSpeed || KINDS.hero.walkSpeed * (isStriding && isPeaceful ? CRAFT_STRIDE : 1);
+  if (isRoading) hero.walkSpeed = Math.max(hero.walkSpeed, hero.roadSpeed);
+  if (isQuick) hero.walkSpeed = Math.max(hero.walkSpeed, hero.quickSpeed);
   if (isCarting) hero.walkSpeed = Math.min(hero.walkSpeed, hero.cartSpeed);
   else hero.cartSpeed = 0;
   if (!isCalm) return;
@@ -521,17 +599,18 @@ function craftTends(world, hero, dt) {
 function craftLights(world) {
   if (world.time < (craftCounted.get(world) ?? 0)) return;
   craftCounted.set(world, world.time + 1);
-  const lit = world.bodies.filter(({ kind, gone }) => kind === "lantern" && !gone);
-  for (const { things } of world.areas?.values() ?? []) for (const thing of things) if (thing.kind === "lantern") lit.push(thing);
-  for (const hero of world.players) hero.lights = [...lit].sort((a, b) => gap(a, hero) - gap(b, hero)).slice(0, CRAFT.lights).map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }));
+  const lit = world.bodies.filter(({ kind, gone }) => itemRoot(kind) === "lantern" && !gone);
+  for (const { things } of world.areas?.values() ?? []) for (const thing of things) if (itemRoot(thing.kind) === "lantern") lit.push(thing);
+  const isFar = ({ kind }) => BUILDING_FAR.has(kind);
+  for (const hero of world.players) hero.lights = [...lit].sort((a, b) => isFar(b) - isFar(a) || gap(a, hero) - gap(b, hero)).slice(0, CRAFT.lights).map((one) => ({ x: Math.round(one.x), y: Math.round(one.y), ...(isFar(one) && { far: true }) }));
 }
 
 const CRAFTING = {
   knows: (id) => typeof id === "string" && Object.hasOwn(CRAFTS, id),
 
   reachOf(body) {
-    const far = { campfire: 110, lantern: 170, sprinkler: 170, windbreak: 220, scarecrow: 190 }[body.kind] ?? 0;
-    return far * craftBulk(body) * (body.kind === "scarecrow" ? 1 + Math.max(0, body.noise) : 1);
+    const far = { campfire: 110, beacon: 260, greatBeacon: 380, forge: 70, crucible: 80, lantern: 170, sprinkler: 170, rainPost: 340, stormPost: 460, windbreak: 220, windWall: 260, scarecrow: 190, herder: 190, shepherd: 190, decoy: 190, effigy: 190 }[body.kind] ?? 0;
+    return far * craftBulk(body) * (["scarecrow", "herder", "shepherd", "decoy", "effigy"].includes(body.kind) ? 1 + Math.max(0, body.noise) : 1);
   },
 
   nearby(world, hero) {
@@ -541,8 +620,14 @@ const CRAFTING = {
     return best;
   },
 
+  cartFor(world, hero) {
+    const held = world.bodies.find((body) => craftIsRide(body) && body.puller === hero.id);
+    const reach = (body) => (craftIsBoat(body) ? body.r + 6 : hero.r + body.r + CRAFT_CART.grabs);
+    return held ?? craftNearest(world, hero, reach, (body) => craftIsRide(body) && body.puller == null);
+  },
+
   workshopFor(world, hero, near) {
-    return craftNearest(world, hero, (body) => CRAFT.near * Math.max(0.6, craftBulk(body)), (body) => body.kind === near);
+    return craftNearest(world, hero, (body) => CRAFT.near * Math.max(0.6, craftBulk(body)), (body) => itemRoot(body.kind) === near);
   },
 
   isBeside(world, hero, near) {
@@ -551,11 +636,13 @@ const CRAFTING = {
 
   check(world, hero, id) {
     if (!CRAFTING.knows(id) || !RECIPES.knows(hero, id)) return { ok: false, why: "I don't know how to make that", lacks: {} };
-    const { cost, near, makes } = CRAFTS[id], { lacks } = goodsPlan(craftSources(world, hero), cost);
+    const { cost, near, makes, from } = CRAFTS[id], { lacks } = goodsPlan(craftSources(world, hero), cost);
     const isShort = Object.keys(lacks).length > 0;
     const why = hero.down ? "Not while I'm down"
-      : makes.look && Object.hasOwn(hero.looks?.owned ?? {}, id) ? "I have one already"
+      : makes.look && lookIsOwned(hero, id) && !lookCanRemake(hero, id) ? "I have one already"
       : itemCount(hero.kit, id) >= CRAFT.most ? "I can't carry another"
+      : from && !itemHeld(craftStock(hero), from) ? `I need a ${CRAFTS[from].name.toLowerCase()} in my bag to build on`
+      : from && !craftBases(craftStock(hero), from).length ? `I need to make the ${CRAFTS[from].name.toLowerCase()} with a law for this to work`
       : isShort ? `I need ${Object.entries(lacks).map(([item, count]) => `${count} more ${goodsWords(item)}`).join(" and ")}`
       : near && !CRAFTING.isBeside(world, hero, near) ? `I need ${near === "anvil" ? "an" : "a"} ${CRAFTS[near].name.toLowerCase()} close by` : "";
     return { ok: !why, why, lacks };
@@ -567,7 +654,7 @@ const CRAFTING = {
     const kind = CRAFTS[itemKind(id)].makes.thing, aim = Number.isFinite(input?.aim) ? input.aim : hero.facing;
     const away = clamp(Number.isFinite(input?.distance) ? input.distance : 80, THINGS[kind].soft ? 0 : hero.r + THINGS[kind].r + 2, CRAFT.reach);
     const x = hero.x + Math.cos(aim) * away, y = hero.y + Math.sin(aim) * away;
-    const eighth = Math.PI / 4, angle = craftFree.has(kind) ? aim : Math.round((aim + (craftJoined.has(kind) ? Math.PI / 2 : 0)) / eighth) * eighth;
+    const eighth = Math.PI / 4, angle = craftFree.has(kind) || craftFree.has(itemRoot(kind)) ? aim : Math.round((aim + (craftJoined.has(itemRoot(kind)) ? Math.PI / 2 : 0)) / eighth) * eighth;
     const spot = craftSettles(world, hero, kind, x, y, angle);
     return { id, kind, ...spot, ok: !spot.why };
   },
@@ -578,7 +665,7 @@ const CRAFTING = {
     if (Object.hasOwn(CHANNEL_ACTS, action.do)) return CHANNEL_ACTS[action.do](world, hero);
     if (TRADING.knows(action.do)) return TRADING.act(world, hero, action);
     const own = (key, otherwise) => (Object.hasOwn(action, key) ? action[key] : otherwise);
-    return CRAFT_ACTS[action.do](world, hero, { id: own("id", null), way: own("way"), x: own("x"), y: own("y"), angle: own("angle", 0) });
+    return CRAFT_ACTS[action.do](world, hero, { id: own("id", null), way: own("way"), of: own("of"), x: own("x"), y: own("y"), angle: own("angle", 0) });
   },
 
   step(world, dt) {

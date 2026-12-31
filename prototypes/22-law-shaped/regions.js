@@ -25,7 +25,7 @@ const OUTLANDS = {
     washSays: "The current is too strong to swim",
     canDrift: (x, y) => MAP.isWater(x, y),
     drifts: () => true,
-    sleepers: new Set(["raft", "chunk", "log", "shell", "fishtrap"]),
+    sleepers: new Set(["raft", "chunk", "log", "shell", "fishtrap", "barge", "ferry", "skiff", "racer"]),
     shortcut: { name: "Ferry", ends: [{ x: 2450, y: 6870 }, { x: 7090, y: 9600 }] },
     camp: { x: 6880, y: 9660, art: "frame", name: "A frame strung with reeds", smokes: true },
   },
@@ -92,12 +92,13 @@ function shelfAir(world) {
 
 function gearWears(world, dt, id, isWorking, low, broke) {
   for (const hero of world.players) {
-    if (hero.down || !craftCount(hero.kit, id) || !isWorking(hero)) continue;
-    const most = CRAFT_WEARS[id], before = hero.worn?.[id]?.[0] ?? 0, wear = before + dt;
-    hero.worn = { ...hero.worn, [id]: wear < most ? [wear] : [] };
+    const key = keysActive(hero, id);
+    if (hero.down || !key || !isWorking(hero)) continue;
+    const most = CRAFT_WEARS[itemKind(key)], before = hero.worn?.[key]?.[0] ?? 0, wear = before + dt;
+    hero.worn = { ...hero.worn, [key]: wear < most ? [wear] : [] };
     const say = (text) => world.mark({ type: "word", body: hero, text, high: false, life: 2.4 });
     if (wear >= most) {
-      craftUse(hero, id);
+      craftUse(hero, key);
       say(broke);
     } else if (before < most * CRAFT_WORN && wear >= most * CRAFT_WORN) say(low);
   }
@@ -118,7 +119,7 @@ function hollowStirs(world, dt) {
     outlandRides(world, hero, "crack", CRACK, hasLantern(hero) || MAP.isHollow(hero.x, hero.y), "Through the crack", dt);
     if (hero.down) hero.bearing = false;
     else if (MAP.isHollow(hero.x, hero.y)) {
-      if (!hasLantern(hero)) hollowLeaves(world, hero, "Without a light I feel my way back out");
+      if (!hasLantern(hero) && !keysIsVisiting(world, hero)) hollowLeaves(world, hero, "Without a light I feel my way back out");
     } else if (hero.bearing) {
       hero.bearing = false;
       (hero.firsts ??= {})["carried glowstone"] = true;
@@ -131,7 +132,7 @@ function hollowHears(world, sleeper, hero) {
   if (hero.down || !MAP.isHollow(hero.x, hero.y)) return false;
   if (gap(hero, sleeper) < HOLLOW.brushes) return true;
   const isLoud = hero.dashing || (hero.ready?.hit ?? 0) > world.time;
-  return isLoud && gap(hero, sleeper) < HOLLOW.hears * (hero.noise < -CHANGED ? HOLLOW.hushed : hero.noise > CHANGED ? HOLLOW.carries : 1);
+  return isLoud && gap(hero, sleeper) < HOLLOW.hears * keysHush(hero) * (hero.noise < -CHANGED ? HOLLOW.hushed : hero.noise > CHANGED ? HOLLOW.carries : 1);
 }
 
 function sleeperListens(world, sleeper) {
@@ -152,7 +153,7 @@ const denFoes = (world) => world.bodies.filter((body) => body.isDenFoe && !body.
 function denHeld(world, hero, den) {
   if (den.attackUntil > world.time) return { why: "They're coming" };
   if (world.time < (den.restsUntil ?? 0)) return { why: "The den is empty for now" };
-  if (world.bodies.some((body) => body.kind === "wardPost" && !body.gone && gap(body, den) < DEN.post)) return { why: "The young one hides from the burning post" };
+  if (world.bodies.some((body) => itemRoot(body.kind) === "wardPost" && !body.gone && gap(body, den) < DEN.post)) return { why: "The young one hides from the burning post" };
   return {
     name: "The den is mine to hold",
     finish() {
@@ -213,7 +214,7 @@ function outlandDrifts(world, { flow, isAdrift, canDrift, drifts }, dt) {
     if (body.gone || body.rooted || body.keeper || body.z >= WASH.above || body.kind === "hero" || body.kind === "shot" || !isAdrift(body.x, body.y) || !drifts(body)) continue;
     const { x, y } = flow(body);
     if (!canDrift(body.x + x * dt, body.y + y * dt)) continue;
-    if (body.kind === "raft") for (const hero of world.players) {
+    if (itemRoot(body.kind) === "raft") for (const hero of world.players) {
       if (hero.down || hero.washing || aboard.has(hero) || gap(hero, body) >= body.r + 6) continue;
       aboard.add(hero);
       Object.assign(hero, { x: hero.x + x * dt, y: hero.y + y * dt });
@@ -225,7 +226,7 @@ function outlandDrifts(world, { flow, isAdrift, canDrift, drifts }, dt) {
 
 function outlandWashes(world, hero, { isAdrift, washes = (one) => isAdrift(one.x, one.y), washesTo, washSays }, dt) {
   if (!hero.washing) {
-    if (hero.down || hero.dashing || hero.z >= WASH.above || !washes(hero) || world.isCarried(hero)) return;
+    if (hero.down || hero.dashing || hero.z >= WASH.above || !washes(hero) || world.isCarried(hero) || keysIsVisiting(world, hero) || world.holdsFast(hero)) return;
     const to = washesTo(hero);
     hero.washing = { from: { x: hero.x, y: hero.y }, to, share: 0, takes: gap(hero, to) / WASH.speed };
     world.mark({ type: "word", body: hero, text: washSays, high: false, life: 2 });

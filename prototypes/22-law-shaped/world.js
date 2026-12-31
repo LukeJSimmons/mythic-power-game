@@ -258,6 +258,8 @@ class World {
 
   bars() { return false; }
 
+  holdsFast() { return false; }
+
   mightOf() { return 1; }
 
   strengthOf(cause, hero) { return this.mightOf(hero); }
@@ -583,7 +585,7 @@ class World {
         y += ((source.y - body.y) / away) * force;
       }
       const size = Math.hypot(x, y);
-      if (size < 1 || body.ghost) continue;
+      if (size < 1 || body.ghost || this.holdsFast(body)) continue;
       const share = (Math.min(1, FIELD.most / size) * (body.kind === "hero" ? 0.4 : 1) * body.flung * dt) / Math.sqrt(body.mass);
       body.vx += x * share;
       body.vy += y * share;
@@ -606,7 +608,7 @@ class World {
   walk(body, dt) {
     if (this.has(body, "dash")) return;
     const aloft = body.z > 6;
-    const floats = aloft && body.kind === "hero" && body.lift > 0;
+    const floats = aloft && body.kind === "hero" && (body.lift > 0 || body.onTop || body.gliding);
     const speed = body.down ? 0 : body.walkSpeed * body.walk * (aloft && !floats ? 0.5 : 1);
     const wish = body.wish ?? { x: 0, y: 0 };
     const x = wish.x * speed - body.vx, y = wish.y * speed - body.vy;
@@ -764,6 +766,7 @@ class World {
         if (b.x - a.x > a.r + widest + SWELL_REACH) break;
         if (a.rests && b.rests) continue;
         if (Math.abs(b.y - a.y) > a.r + b.r + SWELL_REACH) continue;
+        if (a.puller === b.id || b.puller === a.id) continue;
         if ((a.keeper && b.kind === "hero") || (b.keeper && a.kind === "hero") || (a.keeper && a.keeper === b.keeper)) continue;
         const overlap = a.r + b.r - gap(a, b);
         if (overlap <= -SWELL_REACH || Math.abs(a.z - b.z) > 40) continue;

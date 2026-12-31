@@ -17,11 +17,11 @@ function paintHero(ctx, body, world) {
   paintOval(ctx, 0, -40, 16, 16, dark);
   paintOval(ctx, -3, -45, 9, 9, light);
   paintScarf(ctx, body);
-  if (isAway) return paintHat(ctx, body);
+  if (isAway) return paintHat(ctx, body, world);
   paintOval(ctx, side, -37, 9.5, 9.5, PAINT.face);
   paintOval(ctx, side * 1.4 - 3, -37, 1.7, 1.7, PAINT.bark);
   paintOval(ctx, side * 1.4 + 3, -37, 1.7, 1.7, PAINT.bark);
-  paintHat(ctx, body);
+  paintHat(ctx, body, world);
 }
 
 function paintHound(ctx, body, world) {

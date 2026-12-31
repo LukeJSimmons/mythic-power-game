@@ -35,7 +35,7 @@ test("pinning a recipe swaps the pin, and pinning it again lets it go", () => {
 
 test("a remembered pin for a recipe that no longer exists is dropped", () => {
   assert.strictEqual(bagPinned("raft"), "raft");
-  assert.strictEqual(bagPinned("sail"), null);
+  assert.strictEqual(bagPinned("submarine"), null);
   assert.strictEqual(bagPinned("toString"), null);
 });
 
@@ -64,4 +64,17 @@ test("every item has a line saying what it does", () => {
   const goods = vm.runInThisContext("CRAFT_GOODS"), about = vm.runInThisContext("GOODS_ABOUT");
   for (const item of goods) assert.ok(about[item], item);
   for (const [id, { text }] of Object.entries(vm.runInThisContext("CRAFTS"))) assert.ok(text, id);
+});
+
+test("the bag sorts into groups by what each thing is for, and can show one alone", () => {
+  const rows = [{ item: "raft", type: "thing" }, { item: "wood", type: "goods" }, { item: "hat", type: "look" }, { item: "axe", type: "gear" }];
+  assert.deepEqual(bagGroups(rows).map(({ kind, rows }) => [kind, rows.length]), [["goods", 1], ["gear", 2], ["thing", 1]]);
+  assert.deepEqual(bagGroups(rows, "thing").map(({ rows }) => rows[0].item), ["raft"]);
+  assert.deepEqual(bagGroups(rows, "food"), []);
+});
+
+test("the bag stacks one kind of item into one row, keeping each law's count", () => {
+  const rows = [{ item: "fence", type: "thing", count: 1 }, { item: "wood", type: "goods", count: 5 }, { item: "fence@speed:low:1", type: "thing", count: 2 }];
+  assert.deepEqual(bagStack(rows).map(({ item, count, variants }) => [item, count, variants.map((one) => one.item)]),
+    [["fence", 3, ["fence", "fence@speed:low:1"]], ["wood", 5, ["wood"]]]);
 });

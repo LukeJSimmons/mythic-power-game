@@ -15,11 +15,11 @@ const sharedGot = (got) => Object.fromEntries(Object.entries(sharedPlain(got)).f
 const sharedWorn = (worn) => Object.fromEntries(Object.entries(sharedPlain(worn)).filter(([id, list]) => Object.hasOwn(CRAFT_WEARS, itemKind(id)) && Array.isArray(list)).map(([id, list]) => [id, list.filter((wear) => wear > 0 && Number.isFinite(wear)).slice(0, CRAFT.most)]));
 
 function sharedProfile(raw) {
-  const { name, hood, x, y, power, pack, stores, seller, earned, skills, firsts, kit, looks, worn, got, paced, hp, meal, mealPace, strideUntil } = sharedPlain(raw);
+  const { name, hood, x, y, power, pack, stores, seller, earned, skills, firsts, kit, looks, worn, got, carried, paced, hp, meal, mealPace, strideUntil } = sharedPlain(raw);
   const isPlaced = Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 && x <= MAP.width && y <= MAP.height && !MAP.isWall(x, y);
   return {
     name: sharedName(name) || "Friend", hood: sharedNumber(hood) ?? 0, power, ...(isPlaced ? { x, y } : { x: MAP.start.x, y: MAP.start.y }), pack: sharedGoods(pack), stores: sharedGoods(stores), seller: sharedNumber(seller), kit: sharedGoods(kit),
-    earned: Math.max(0, sharedNumber(earned) ?? 0), skills: { ...sharedPlain(skills) }, firsts: { ...sharedPlain(firsts) }, looks: { ...sharedPlain(looks) }, worn: sharedWorn(worn), got: sharedGot(got),
+    earned: Math.max(0, sharedNumber(earned) ?? 0), skills: { ...sharedPlain(skills) }, firsts: { ...sharedPlain(firsts) }, looks: { ...sharedPlain(looks) }, worn: sharedWorn(worn), got: sharedGot(got), ...(itemIsKnown(carried) && { carried }),
     paced: sharedNumber(paced), hp: sharedNumber(hp), meal: sharedNumber(meal), mealPace: sharedNumber(mealPace), strideUntil: sharedNumber(strideUntil),
   };
 }
@@ -121,8 +121,8 @@ class SharedValley extends Valley {
     const power = findPower(profile.power) ?? this.freshPower();
     profile.power = power.id;
     profile.seller ??= this.sellerNext++;
-    const { x, y, earned, skills, firsts, pack, stores, seller, kit, looks, worn, got, paced, meal, mealPace, strideUntil, hp } = profile;
-    const hero = this.addPlayer(power, { name: profile.name, hood: this.freeHood(profile.hood), earned, skills: { ...skills }, firsts: { ...firsts }, pack: { ...pack }, stores: { ...stores }, seller, kit: { ...kit }, looks: structuredClone(looks), input: { ...SHARED_STILL } , worn: { ...worn }, got: { ...got } });
+    const { x, y, earned, skills, firsts, pack, stores, seller, kit, looks, worn, got, carried, paced, meal, mealPace, strideUntil, hp } = profile;
+    const hero = this.addPlayer(power, { name: profile.name, hood: this.freeHood(profile.hood), earned, skills: { ...skills }, firsts: { ...firsts }, pack: { ...pack }, stores: { ...stores }, seller, kit: { ...kit }, looks: structuredClone(looks), input: { ...SHARED_STILL } , worn: { ...worn }, got: { ...got }, carried: carried ?? null });
     Object.assign(hero, { x, y, heard: 0, heardAt: this.time, hp: clamp(hp ?? hero.maxHp, 1, hero.maxHp) });
     if (meal > 0 && mealPace > 0) Object.assign(hero, { meal, mealPace });
     if (strideUntil > this.time) hero.strideUntil = strideUntil;
@@ -138,8 +138,8 @@ class SharedValley extends Valley {
   keyed(key) { return this.players.find((hero) => this.keys.get(hero) === key); }
 
   keep(hero) {
-    const { name, x, y, power, pack, stores, seller, earned, skills, firsts, kit, looks, worn, got, hp, meal, mealPace, strideUntil } = hero, key = this.keys.get(hero);
-    const raw = { name, hood: this.profiles.get(key)?.hood ?? hero.hood, x: Math.round(x), y: Math.round(y), power: power.id, pack, stores, seller, earned, skills, firsts, kit, looks, worn, got, hp: Math.ceil(hp), meal, mealPace, strideUntil, paced: GROW_PACE };
+    const { name, x, y, power, pack, stores, seller, earned, skills, firsts, kit, looks, worn, got, carried, hp, meal, mealPace, strideUntil } = hero, key = this.keys.get(hero);
+    const raw = { name, hood: this.profiles.get(key)?.hood ?? hero.hood, x: Math.round(x), y: Math.round(y), power: power.id, pack, stores, seller, earned, skills, firsts, kit, looks, worn, got, carried, hp: Math.ceil(hp), meal, mealPace, strideUntil, paced: GROW_PACE };
     this.profiles.set(key, structuredClone(sharedProfile(raw)));
   }
 
@@ -166,13 +166,13 @@ class SharedValley extends Valley {
   }
 
   craft(hero, action) {
-    const { do: what, id = null, way, x, y, angle = 0, give, want, count, wantCount, offer } = action ?? {};
+    const { do: what, id = null, way, of, x, y, angle = 0, give, want, count, wantCount, offer } = action ?? {};
     const isTrade = TRADING.knows(what);
     const isStore = (what === "store" && id === null) || (["store", "takeOut"].includes(what) && CRAFT_GOODS.includes(id));
-    if (!isTrade && !isStore && (!["make", "hold", "place", "eat", "wear", "take", "lay", "lift", "rig", "mount", "glow", "settle"].includes(what) || (id !== null && (typeof id !== "string" || !Object.hasOwn(CRAFTS, itemKind(id)))))) return { ok: false, why: "" };
+    if (!isTrade && !isStore && (!["make", "hold", "place", "carry", "throw", "eat", "wear", "take", "lay", "lift", "rig", "mount", "glow", "settle", "grab"].includes(what) || (id !== null && (typeof id !== "string" || !Object.hasOwn(CRAFTS, itemKind(id)))))) return { ok: false, why: "" };
     if (what === "place" && ![x, y, angle].every(Number.isFinite)) return { ok: false, why: "" };
     let answer = null;
-    this.as(hero, () => { answer = CRAFTING.act(this, hero, isTrade ? { do: what, give, want, count, wantCount, offer } : { do: what, id, way, x, y, angle }); });
+    this.as(hero, () => { answer = CRAFTING.act(this, hero, isTrade ? { do: what, give, want, count, wantCount, offer } : { do: what, id, way, of, x, y, angle }); });
     return { ok: Boolean(answer?.ok), why: String(answer?.why ?? "") };
   }
 

@@ -55,6 +55,9 @@ function foeWindsUp(foe, dt) {
 
 function foeSees(foe, body) {
   if (body === foe || body.gone || body.down || body.unseen) return false;
+  if (body.coveredUntil > foe.thoughtAt) return false;
+  const lure = KINDS[body.kind]?.lures;
+  if (lure) return !body.ghost && MAP.dangerAt(body.x, body.y) >= FOE_SIGHT.safe && gap(foe, body) < lure;
   const isLoud = body.noise > CHANGED;
   if (body.kind !== "hero" && !isLoud) return false;
   if (MAP.dangerAt(body.x, body.y) < FOE_SIGHT.safe) return false;
@@ -65,7 +68,7 @@ function foeSees(foe, body) {
 function foeTarget(world, foe) {
   if (foe.noise < -CHANGED) return null;
   const seen = world.bodies.filter((body) => foeSees(foe, body));
-  return nearestTo(foe, seen.filter(({ noise }) => noise > CHANGED)) ?? nearestTo(foe, seen) ?? null;
+  return nearestTo(foe, seen.filter(({ kind }) => KINDS[kind]?.lures)) ?? nearestTo(foe, seen.filter(({ noise }) => noise > CHANGED)) ?? nearestTo(foe, seen) ?? null;
 }
 
 function foeWanders(world, foe) {
@@ -349,8 +352,10 @@ function foesAppear(world, hostiles) {
   }
 }
 
-const hasBoots = (hero) => Boolean(hero.kit?.ridgeBoots);
-const hasLantern = (hero) => Boolean(hero.kit?.seamLantern);
+// keys.js adds the upgraded kinds; on its own this file only knows the plain ones.
+const foeGear = (hero, kind) => Boolean(typeof keysActive === "function" ? keysActive(hero, kind) : hero.kit?.[kind]);
+const hasBoots = (hero) => foeGear(hero, "ridgeBoots");
+const hasLantern = (hero) => foeGear(hero, "seamLantern");
 
 const foeWindShare = (body) => {
   const share = (body.flung * body.scale ** 3 * clamp(1 + body.tall * 0.6, 0.3, 3)) / (body.mass ** 1.5 * (1 + body.sticky));
@@ -370,7 +375,7 @@ function foeWindBlows(world, dt) {
   const blow = strength * clamp(Math.min((time - from) * 4, (until - time) * 4), 0, 1) * FOE_WIND.speed * dt;
   for (const body of world.bodies) {
     if (body.gone || body.ghost || body.down || body.rooted || body.dropped || !MAP.isRidge(body.x, body.y)) continue;
-    const share = body.kind === "hero" && hasBoots(body) ? 0 : foeWindShare(body);
+    const share = body.kind === "hero" && (hasBoots(body) || world.holdsFast(body)) ? 0 : foeWindShare(body);
     if (!share) continue;
     const x = body.x + Math.cos(angle) * blow * share, y = body.y + Math.sin(angle) * blow * share;
     if (!MAP.isWall(x, y)) Object.assign(body, { x: clamp(x, body.r, MAP.width - body.r), y: clamp(y, body.r, MAP.height - body.r) });

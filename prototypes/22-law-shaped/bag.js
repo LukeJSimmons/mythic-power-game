@@ -19,6 +19,25 @@ function bagList(pack, kit, { sort = "material", recipe = null } = {}) {
   return [...goods, ...(sort === "count" ? made.sort(BAG_SORTS.count) : made)];
 }
 
+const BAG_GROUPS = { goods: "Resources", gear: "Gear", thing: "Placeable", food: "Food" };
+const bagGroup = ({ type }) => (type === "look" ? "gear" : type);
+const bagGroups = (rows, only = "all") => Object.keys(BAG_GROUPS)
+  .filter((kind) => only === "all" || only === kind)
+  .map((kind) => ({ kind, label: BAG_GROUPS[kind], rows: rows.filter((row) => bagGroup(row) === kind) }))
+  .filter((group) => group.rows.length);
+
+// One tile for each kind of item, however many laws it comes in.
+function bagStack(rows) {
+  const stacks = new Map();
+  for (const row of rows) {
+    const id = row.type === "goods" ? row.item : String(row.item).split("@")[0];
+    const stack = stacks.get(id) ?? stacks.set(id, { ...row, item: id, count: 0, variants: [] }).get(id);
+    stack.count += row.count;
+    stack.variants.push({ item: row.item, count: row.count });
+  }
+  return [...stacks.values()];
+}
+
 const bagPinned = (id) => (Object.hasOwn(CRAFTS, id ?? "") ? id : null);
 const bagPin = (pinned, id) => (pinned === id ? null : bagPinned(id));
 const bagRepeat = (last, kit) => (last && itemHeld(kit, last) ? last : null);

@@ -58,7 +58,12 @@ test("a first tree pays for a bench, and everything can be made and placed", () 
   world.add("campfire", world.hero.x, world.hero.y + 60);
   workshops(world);
   rich(world);
-  for (const id of Object.keys(CRAFTS)) assert.ok(act(world, { do: "make", id }).ok, id);
+  for (const id of Object.keys(CRAFTS)) {
+    const { from } = CRAFTS[id];
+    if (from && !craftBases(craftStock(world.hero), from).length) assert.ok(act(world, { do: "make", id: from, way: "high" }).ok, from);
+    assert.ok(act(world, { do: "make", id, way: "high" }).ok, id);
+  }
+  assert.ok(act(world, { do: "make", id: "scarf" }).ok);
   assert.equal(act(world, { do: "make", id: "scarf" }).ok, false);
   assert.equal(world.hero.looks.back, "scarf");
   act(world, { do: "wear", id: "scarf" });
@@ -131,6 +136,7 @@ test("a cart holds a log and pays out at home, and a light one is easier to push
   const pushed = (target) => {
     const world = meadow(), cart = world.add("cart", OPEN.x + 45, OPEN.y);
     if (target) world.change(cart, "weight", target, 9);
+    assert.ok(act(world, { do: "grab" }).ok);
     run(world, 0.5);
     run(world, 2, { ...still, x: 1 });
     return cart.x;
@@ -153,6 +159,7 @@ test("a cart holds a log and pays out at home, and a light one is easier to push
 test("planks and a raft keep heroes dry, and the raft follows its rider", () => {
   const walked = (kind) => {
     const world = emptyAt(water), raft = kind && world.add(kind, water.x, water.y);
+    if (kind === "raft") assert.ok(act(world, { do: "grab" }).ok);
     run(world, 0.6, { ...still, y: 1 });
     return { far: world.hero.y - water.y, wades: world.hero.wades, raft };
   };
@@ -241,7 +248,7 @@ test("food mends only in peace and never past full, and bread quickens only the 
 
 test("made things survive saving, sleep and rest, and can be taken", () => {
   const world = meadow();
-  made.forEach((kind, i) => world.add(kind, OPEN.x + 150 + (i % 4) * 140, OPEN.y - 200 + Math.floor(i / 4) * 140, { angle: 1 }));
+  made.forEach((kind, i) => world.add(kind, OPEN.x + 150 + (i % 8) * 130, OPEN.y - 200 + Math.floor(i / 8) * 140, { angle: 1 }));
   run(world, 1);
   for (const body of world.bodies.filter((one) => one.made)) assert.ok(world.isResting(body), body.kind);
   const again = reloaded(world);
@@ -290,9 +297,15 @@ test("a hero fenced in can always get out, and crafted things leave strength alo
   world.add("campfire", OPEN.x, OPEN.y + 150);
   workshops(world);
   rich(world);
-  for (const id of Object.keys(CRAFTS)) assert.ok(act(world, { do: "make", id }).ok, id);
+  for (const id of Object.keys(CRAFTS)) {
+    const { from } = CRAFTS[id];
+    if (from && !craftBases(craftStock(world.hero), from).length) assert.ok(act(world, { do: "make", id: from, way: "high" }).ok, from);
+    assert.ok(act(world, { do: "make", id, way: "high" }).ok, id);
+  }
   hero.hp = 50;
   for (const id of Object.keys(CRAFT_MEALS)) act(world, { do: "eat", id });
+  Object.assign(hero, { kit: {}, ate: null, crumbs: null });
+  world.wakes = [];
   run(world, 1);
   assert.deepEqual(strength(), before);
 });
@@ -318,6 +331,7 @@ test("a pushed cart stays in front through every turn, and stops when its pusher
   for (const slowness of [0, -2]) {
     const world = meadow(), cart = world.add("cart", OPEN.x + 45, OPEN.y);
     if (slowness) world.change(cart, "speed", slowness, 9);
+    assert.ok(act(world, { do: "grab" }).ok);
     let far = 0, lead = 1;
     for (let i = 0; i < 360; i++) {
       const way = Math.sin(i / 60) * 1.2;
@@ -331,6 +345,18 @@ test("a pushed cart stays in front through every turn, and stops when its pusher
   }
 });
 
+test("a cart is held only between grabbing and letting go", () => {
+  const world = meadow(), cart = world.add("cart", OPEN.x + 45, OPEN.y);
+  assert.equal(act(world, { do: "grab" }).why, "Got it");
+  run(world, 1, { ...still, x: -1 });
+  assert.ok(cart.puller === world.hero.id && cart.x < world.hero.x, "it swings to wherever I head");
+  assert.equal(act(world, { do: "grab" }).why, "Let go");
+  const at = { x: cart.x, y: cart.y };
+  run(world, 1.5, { ...still, x: 1 });
+  assert.ok(cart.puller === null && gap(cart, at) < 60);
+  assert.equal(act(world, { do: "grab" }).ok, false);
+});
+
 test("picking up a loaded cart tips the logs out, neither lost nor doubled", () => {
   const world = meadow(), cart = world.add("cart", OPEN.x + 60, OPEN.y, { wood: 24, logged: 16, stone: 3 });
   assert.ok(act(world, { do: "take" }).ok);
@@ -342,6 +368,7 @@ test("picking up a loaded cart tips the logs out, neither lost nor doubled", () 
 test("a raft outpaces walking, and its speed ends with the ride", () => {
   const world = emptyAt(water), { hero } = world;
   world.add("raft", water.x, water.y);
+  assert.ok(act(world, { do: "grab" }).ok);
   run(world, 0.4, { ...still, y: 1 });
   assert.ok(hero.walkSpeed > KINDS.hero.walkSpeed);
   Object.assign(hero, OPEN);
@@ -426,7 +453,10 @@ test("no order of actions, repeated or mangled, makes or loses a single thing", 
     const goods = () => {
       const sum = {};
       const add = (list, share = 1) => { for (const item of CRAFT_GOODS) sum[item] = (sum[item] ?? 0) + craftCount(list, item) * share; };
-      const paid = (id, count) => add(CRAFTS[id].cost, count);
+      const paid = (id, count) => {
+        add(CRAFTS[id].cost, count);
+        if (CRAFTS[id].from) paid(CRAFTS[id].from, count);
+      };
       add(hero.pack);
       add(hero.stores);
       for (const [id, count] of Object.entries(hero.kit)) paid(itemKind(id), count);
@@ -435,7 +465,7 @@ test("no order of actions, repeated or mangled, makes or loses a single thing", 
       return CRAFT_GOODS.map((item) => sum[item]);
     };
     for (let i = 0; i < 250; i++) {
-      const id = pick([...Object.keys(CRAFTS), null, undefined, "", "constructor", 7]), junk = pick([NaN, Infinity, "5", null, undefined, {}, -1e9]);
+      const id = pick([...Object.keys(CRAFTS).filter((one) => !CRAFTS[one].makes.goods), null, undefined, "", "constructor", 7]), junk = pick([NaN, Infinity, "5", null, undefined, {}, -1e9]);
       const spot = CRAFTING.spot(world, hero, { aim: random() * 7, distance: random() * 300 });
       const action = pick([
         { do: "make", id }, { do: "make", id: pick(kinds) }, { do: "hold", id }, { do: "hold", id: pick(Object.keys(hero.kit).concat(null)) }, { do: "wear", id }, { do: "take" }, last,

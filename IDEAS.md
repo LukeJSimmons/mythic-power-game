@@ -94,7 +94,7 @@ Stage 3, the workshop ladder, is built and unreviewed. Approved by Luke on 31 De
 - A reason to keep gathering once you own every branch: wear, upkeep or larger works.
 - A reason to level beyond reaching materials.
 - The materials and workshops for each upgrade, and whether there are later tiers.
-- How a friend's item merges into yours, and whether both items are used up.
+- Decided 31 December 2026: a friend's copy of the same item is an ingredient in your upgrade recipe, so both are used up into one. Two laws at most; opposites are refused.
 - What your bend does to an item, after version 22. Until then two players with one law make the same things.
 - What items with no physical body (food, clothes) do with a law.
 - What happens to the region keys, stations and trading built in versions 9 to 20, which assume marked materials.

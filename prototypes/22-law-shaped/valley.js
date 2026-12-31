@@ -28,7 +28,7 @@ class Valley extends World {
       this.seeded.push(id);
     }
     for (const area of this.areas.values()) area.sleptAt = save?.time ?? this.time;
-    Object.assign(this.hero, { pack: {}, stores: {}, seller: 0, earned: 0, skills: {}, kit: {}, looks: {}, holding: null, worn: {}, got: {} }, save?.hero.own);
+    Object.assign(this.hero, { pack: {}, stores: {}, seller: 0, earned: 0, skills: {}, kit: {}, looks: {}, holding: null, carried: null, worn: {}, got: {} }, save?.hero.own);
     if (save && save.hero.x <= MAP.width) Object.assign(this.hero, { x: save.hero.x, y: save.hero.y });
     GROW.repace(this.hero);
     skillTidy(this.hero);
@@ -131,11 +131,11 @@ class Valley extends World {
   }
 
   hurt(body, amount, cause, passed) {
-    if (!body.made) super.hurt(body, amount, cause, passed);
+    if (!body.made || (cause === "shot" && THINGS[body.kind].breaks)) super.hurt(body, amount, cause, passed);
   }
 
   push(body, angle, impulse, passed) {
-    if (!this.bars(body) && (!body.goods || (passed && !this.striking))) super.push(body, angle, impulse, passed);
+    if (!this.bars(body) && !this.holdsFast(body) && (!body.goods || (passed && !this.striking))) super.push(body, angle, impulse, passed);
   }
 
   earn(body, cause) {
@@ -173,6 +173,7 @@ class Valley extends World {
       if (before.has(body)) continue;
       if (this.bars(body, blow.hero)) this.mark({ type: "word", body, text: ownedRefusal(body), high: false, life: 1.2 });
       else if (THINGS[body.kind]?.station) stationStruck(this, blow.hero, body);
+      else THINGS[body.kind]?.struck?.(this, blow.hero, body);
     }
     this.eachSkill(blow.hero, "struck", [...blow.struck].filter((body) => !before.has(body)), blow.area.center, blow);
   }
@@ -203,7 +204,9 @@ class Valley extends World {
 
   steady(foe, impulse) { return FOES[foe.kind]?.steady?.(foe, impulse) ?? false; }
 
-  isCarried(hero) { return this.bodies.some((body) => KINDS[body.kind]?.carries && !body.gone && gap(body, hero) < body.r + 6); }
+  holdsFast(body) { return keysHeldFast(this, body); }
+
+  isCarried(hero) { return this.bodies.some((body) => KINDS[body.kind]?.carries && !body.gone && !body.raised && gap(body, hero) < body.r + 6); }
 
   meetThing(a, b) {
     const [hero, thing] = a.kind === "hero" ? [a, b] : [b, a];
@@ -213,7 +216,14 @@ class Valley extends World {
   travel(body, dt) {
     const { x, y } = body;
     super.travel(body, dt);
-    if (body.kind === "shot" || body.ghost || body.keeper || body.z > 40) return;
+    if (body.kind === "shot" || body.ghost || body.keeper || (body.z > 40 && !body.onTop)) return;
+    if (body.helm && MAP.isWater(x, y) && !MAP.isWater(body.x, body.y)) {
+      if (MAP.isWater(body.x, y)) body.y = y;
+      else if (MAP.isWater(x, body.y)) body.x = x;
+      else Object.assign(body, { x, y });
+    }
+    if (body.helm) return void (body.wades = false);
+    if (buildingSpans(this, body, { x, y })) return void (body.wades = false);
     if (MAP.isWall(body.x, body.y) && !MAP.isWall(x, y) && MAP.isShelf(x, y)) {
       if (body.kind === "hero") Object.assign(body, { z: SHELF.drop, vz: 0 });
     } else if (MAP.isWall(body.x, body.y) && !MAP.isWall(x, y)) {
@@ -238,10 +248,13 @@ class Valley extends World {
     CRAFTING.step(this, dt);
     OUTLAND.step(this, dt);
     GIFTING.step(this, dt);
+    UPGRADES.step(this, dt);
+    for (const hero of this.players) if (hero.seat && hero.seatedAt !== this.time) hero.seat = null;
+    for (const hero of this.players) if (hero.helm && hero.helmedAt !== this.time) hero.helm = null;
     RECIPES.step(this);
     for (const hero of this.players) hero.placing = hero.holding && !hero.down ? CRAFTING.spot(this, hero, hero.input ?? STILL) : null;
     this.over = false;
-    for (const hero of this.players) if (hero.down) this.falls(hero);
+    for (const hero of this.players) if (hero.down && !foodRallies(this, hero)) this.falls(hero);
   }
 
   falls(hero) { DANGER.fall(this, hero); }
@@ -249,10 +262,10 @@ class Valley extends World {
   save() {
     const plain = (thing) => (thing.dials ? Object.fromEntries(Object.entries(thing).filter(([key, value]) => !DERIVED.has(key) && (key === "home" || ["number", "string", "boolean"].includes(typeof value)) && KINDS[thing.kind][key] !== value)) : thing);
     const loose = this.bodies.filter((body) => body.isFoe && !body.isHostile && !body.gone);
-    const { x, y, power, pack, stores, earned, skills, firsts, kit, looks, worn, got } = this.hero;
+    const { x, y, power, pack, stores, earned, skills, firsts, kit, looks, worn, got, carried } = this.hero;
     return {
       at: Date.now(), time: this.time, offers: this.offers, board: this.board, offerNext: this.offerNext, seeded: this.seeded, giantNextAt: this.giantNextAt,
-      hero: { x, y, power: power.id, own: { pack, stores, earned, skills, firsts, kit, looks, worn, got, paced: GROW_PACE } },
+      hero: { x, y, power: power.id, own: { pack, stores, earned, skills, firsts, kit, looks, worn, got, ...(carried && { carried }), paced: GROW_PACE } },
       things: [...[...this.areas.values()].flatMap(({ things }) => things), ...loose].map(plain).map((thing) => ({ ...thing, x: Math.round(thing.x), y: Math.round(thing.y) })),
     };
   }

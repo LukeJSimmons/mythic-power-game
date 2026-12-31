@@ -92,12 +92,15 @@ function paintHum(ctx, world, { x, y }, colour = PAINT.bark) {
 function paintDark(ctx, world, view) {
   const { hero } = world, { left, right, top, bottom } = MAP.hollow;
   if (right > view.left && left < view.right && bottom * PAINT_SQUASH > view.top && top * PAINT_SQUASH < view.bottom) {
-    const at = MAP.isHollow(hero.x, hero.y) ? hero : CRACK[1], reach = hasLantern(hero) ? 420 : 160;
+    const at = MAP.isHollow(hero.x, hero.y) ? hero : CRACK[1], reach = !hasLantern(hero) ? 160 : keysHush(hero) < 1 ? 280 : 420;
     const shade = ctx.createRadialGradient(at.x, at.y * PAINT_SQUASH, reach * 0.35, at.x, at.y * PAINT_SQUASH, reach);
     shade.addColorStop(0, "rgba(30, 20, 30, 0)");
     shade.addColorStop(1, "rgba(30, 20, 30, 0.9)");
     ctx.fillStyle = shade;
     ctx.fillRect(left, top * PAINT_SQUASH - 60, right - left, (bottom - top) * PAINT_SQUASH + 60);
+    ctx.globalAlpha = 0.3;
+    for (const flare of giftsOf(world, "flareLight")) paintOval(ctx, flare.x, flare.y * PAINT_SQUASH, 150, 150 * PAINT_SQUASH, PAINT.wheat);
+    ctx.globalAlpha = 1;
     for (const stone of giftsOf(world, "glowheart")) if (!(world.time < stone.restsUntil)) paintHum(ctx, world, stone, PAINT.cream);
   }
   for (const den of giftsOf(world, "den")) {

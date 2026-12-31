@@ -116,7 +116,7 @@ const SCREEN = (() => {
   const LOW = 0.3, NOTED = 900, PLACE_SHOWN = 1800, NEAR = 100;
   const goods = {}, hand = { isDown: false, isArmed: false, hasPlaced: false };
   const CONTROLS = {
-    keys: [[() => ["KeyW", "KeyA", "KeyS", "KeyD"].map((code) => keyName(code, code.at(-1))), "Walk"], [["Mouse"], "Aim"], [["Click", "E"], "Hit, or hold to keep hitting"], [["Space", "Right click"], "Dash"], [["P"], "Your power and skills"], [["C"], "Make things"], [["T"], "Trade"], [["F"], "Pick up something I made"], [["M"], "Map and journal"], [["Esc"], "Pause, or close"]],
+    keys: [[() => ["KeyW", "KeyA", "KeyS", "KeyD"].map((code) => keyName(code, code.at(-1))), "Walk"], [["Mouse"], "Aim"], [["Click", "E"], "Hit, or hold to keep hitting"], [["Space", "Right click"], "Dash"], [["P"], "Your power and skills"], [["C"], "Make things"], [["T"], "Trade"], [["F"], "Pick something up"], [["G"], "Grab or let go of a cart or boat"], [["M"], "Map and journal"], [["Esc"], "Pause, or close"]],
     pad: [[["Left stick"], "Walk"], [["Right stick"], "Aim"], [["X", "Right trigger"], "Hit, or hold to keep hitting"], [["A", "Left trigger"], "Dash"], [["Pad up"], "Your power and skills"], [["Y"], "Make things"], [["View"], "Map and journal"], [["Menu"], "Pause"], [["LB", "RB"], "Turn between panels"], [["B"], "Close, or pick up something I made"]],
     touch: [[["Left side"], "Slide to walk"], [["Hit"], "Tap, or hold and drag to aim"], [["Dash"], "Tap. Some dashes aim: drag, then let go"], [["Level"], "Your power and skills"], [["Make"], "Make things"], [["Trade"], "Trade"], [["Map"], "Map and journal"], [["Pause"], "Pause, sound and help"]],
   };
@@ -186,13 +186,30 @@ const SCREEN = (() => {
     element("heldAway").replaceChildren("Put away", ...(device === "touch" ? [] : [make("kbd", "is-shown", device === "pad" ? "B" : "Esc")]));
   }
 
+  let picking = "take";
+
   function pickUp() {
-    const answer = options.act({ do: "take" });
+    const answer = options.act({ do: picking });
     if (answer && !answer.ok && answer.why) [refused, refusedAt] = [answer.why, performance.now()];
   }
 
+  function grab() {
+    const answer = options.act({ do: "grab" });
+    if (answer && !answer.ok && answer.why) [refused, refusedAt] = [answer.why, performance.now()];
+  }
+
+  function showGrab(world) {
+    const { hero } = world, cart = hero.holding || hero.down ? null : CRAFTING.cartFor?.(world, hero);
+    element("grab").hidden = !cart;
+    if (cart) write("grabWord", `${cart.puller === hero.id ? "Let go of" : "Grab"} the ${CRAFTS[cart.kind].name.toLowerCase()}`);
+  }
+
   function showPickUp(world) {
-    const { hero } = world, body = hero.holding || hero.down ? null : CRAFTING.nearby?.(world, hero), name = CRAFTS[body?.kind]?.name;
+    const { hero } = world, isFree = !hero.holding && !hero.down;
+    const made = isFree ? CRAFTING.nearby?.(world, hero) : null, gift = isFree && typeof giftNear === "function" ? giftNear(world, hero) : null;
+    const isGift = Boolean(gift) && (!made || gap(gift, hero) < gap(made, hero));
+    const name = isGift ? GIFTS[gift.kind].name : CRAFTS[made?.kind]?.name;
+    picking = isGift ? "lift" : "take";
     element("pickUp").hidden = !name;
     if (name) write("pickUpWord", performance.now() - refusedAt < NOTED * 2 ? refused : `Pick up the ${name.toLowerCase()}`);
   }
@@ -299,6 +316,10 @@ const SCREEN = (() => {
     Object.assign(pick, { type: "button", hidden: true }).append(build("span", "pickUpWord"), make("kbd", "", "F"), make("kbd", "on-pad", "B"));
     pick.onclick = (event) => { if (event.detail) pick.blur(); pickUp(); };
     element("craft").after(pick);
+    const hold = build("button", "grab");
+    Object.assign(hold, { type: "button", hidden: true }).append(build("span", "grabWord"), make("kbd", "", "G"), make("kbd", "on-pad", "↓"));
+    hold.onclick = (event) => { if (event.detail) hold.blur(); grab(); };
+    element("craft").after(hold);
     Object.assign(words, { rows: 3, placeholder: "What felt good? What was confusing?" });
     words.setAttribute("aria-label", "Your words for Luke");
     words.oninput = () => { shown.textContent = lukeNotes(); copied.textContent = ""; };
@@ -456,6 +477,7 @@ const SCREEN = (() => {
     if (letter === "r" && isPlain && !event.repeat && !sheet && !options.isBusy()) return CRAFTPANEL.repeat();
     if (letter === "c" && isPlain) return event.repeat ? undefined : pressMake();
     if (letter === "f" && isPlain && !event.repeat && !options.isBusy() && !element("pickUp").hidden) return pickUp();
+    if (letter === "g" && isPlain && !event.repeat && !options.isBusy() && !element("grab").hidden) return grab();
     if ((event.code === "Space" || event.code === "Enter") && target.closest?.("button, summary")) return;
     if (!options.isBusy() && options.controls.key(event)) event.preventDefault();
   }
@@ -516,6 +538,7 @@ const SCREEN = (() => {
       else if (pressed.includes("up")) open("panel");
       else if (pressed.includes("b") && options.hero()?.holding) putAway();
       else if (pressed.includes("b") && !element("pickUp").hidden) pickUp();
+      else if (pressed.includes("down") && !element("grab").hidden) grab();
     },
 
     place(controls, world, input) {
@@ -563,6 +586,7 @@ const SCREEN = (() => {
       showGoods("stores", hero.stores);
       showHolding(hero, device);
       showPickUp(world);
+      showGrab(world);
       showRegion(hero);
       if (isOpen("panel")) PANEL.refresh();
       if (isOpen("making")) CRAFTPANEL.refresh();

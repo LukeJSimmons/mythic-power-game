@@ -41,6 +41,7 @@ test("a raft holds me on deep water and the current carries us both", () => {
 
 test("a raft that falls apart mid-lake still lets me get back", () => {
   const world = at(deep.x, deep.y), raft = world.add("raft", deep.x, deep.y, { wear: CRAFT_WEARS.raft - 0.1 });
+  assert.ok(CRAFTING.act(world, world.hero, { do: "grab" }).ok);
   run(world, 1, { ...still, x: 1 });
   assert.ok(raft.gone);
   run(world, 5);

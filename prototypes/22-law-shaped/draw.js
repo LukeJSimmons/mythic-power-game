@@ -119,7 +119,14 @@ class Painter {
     const picks = this.picks = paintPick(world, seen, this.life, this.picks, unit);
     paintUnder(ctx, world, seen, view, aim, distance, picks);
     paintOutlands(ctx, world, view);
-    for (const one of seen) one.house ? paintHouse(ctx, one, paintHides(one, world.hero, one.size * 0.5, one.size * 0.75)) : paintBody(ctx, world, one, one.kind === "tree" && paintHides(one, world.hero, 34 * one.scale * (one.size ?? 1), 95 * one.scale * (one.size ?? 1)), this.life);
+    const rides = new Map(seen.filter((body) => body.boarded || (body.puller != null && craftIsBoat(body))).map((body) => [body.puller, body]));
+    for (const one of seen) {
+      const paint = () => paintBody(ctx, world, one, one.kind === "tree" && paintHides(one, world.hero, 34 * one.scale * (one.size ?? 1), 95 * one.scale * (one.size ?? 1)), this.life);
+      if (one.house) paintHouse(ctx, one, paintHides(one, world.hero, one.size * 0.5, one.size * 0.75));
+      else if (one.kind === "hero" && rides.has(one.id)) madeRides(ctx, rides.get(one.id), one, paint);
+      else paint();
+      if (one.carried) paintCarriedLight(ctx, one, world);
+    }
     for (const one of seen) if (one.house) paintSmoke(ctx, world, one);
     paintBits(ctx, world, this.life, false);
     paintBirds(ctx, world, this.life, view);
@@ -134,10 +141,12 @@ class Painter {
 
   seen(world, view) {
     const isNear = (x, y, room) => x > view.left - room && x < view.right + room && y * PAINT_SQUASH > view.top - room * 0.6 && y * PAINT_SQUASH < view.bottom + room + PAINT_TALLEST * 0.5;
-    const list = world.bodies.filter((body) => !body.gone && !body.buried && isNear(body.x, body.y, (MADE_REACHES[body.kind] ? 180 : 80) * Math.max(1, body.scale) + (body.z || 0)));
+    const list = world.bodies.filter((body) => !body.gone && !body.buried && isNear(body.x, body.y, Math.max(MADE_REACHES[body.kind] ? 180 : 80, (ITEM_REACHES[body.kind] ?? 0) + (KINDS[body.kind]?.arm ?? 0)) * Math.max(1, body.scale) + (body.z || 0)));
     for (const house of MAP.houses ?? []) if (isNear(house.x, house.y, 300)) list.push({ ...house, house: true });
     const layer = ({ kind, z }) => (kind === "soil" || (kind === "fish" && !(z > 4)) ? 0 : madeIsFlat(kind) ? 1 : 2);
-    return list.sort((a, b) => layer(a) - layer(b) || a.y - b.y);
+    // A Runner shares its rider's spot, so sorting by y alone would flicker between them.
+    const depth = (body) => body.y + (body.boarded ? -6 : 0);
+    return list.sort((a, b) => layer(a) - layer(b) || depth(a) - depth(b));
   }
 }
 
